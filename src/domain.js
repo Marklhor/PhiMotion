@@ -75,13 +75,17 @@ export class Motion {
     this.rate = new Float64Array(n);
     this.active = -1;
   }
-  enter(id) {
+  enter(id, speed) {
     if (this.active === id) return;
     if (this.active >= 0)
       this.rate[this.active] =
         -this.progress[this.active] / this.config.returnMs;
     this.active = id;
-    if (id >= 0) this.rate[id] = 1 / this.config.durationMs;
+    if (id < 0) return;
+    // Keep drag timing independent from the distance travelled by fragments.
+    const pace =
+      speed === undefined ? 1 : 0.65 + 0.2 * clamp((speed - 150) / 600);
+    this.rate[id] = pace / this.config.durationMs;
   }
   tick(ms) {
     for (let i = 0; i < this.rate.length; i++)

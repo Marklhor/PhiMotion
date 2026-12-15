@@ -139,7 +139,9 @@ export function render(ctx, scene) {
     const y =
       (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
     const origin = origins[k];
-    const special = egg.ids.has(k) ? egg.strength : 0;
+    // A quick sweep can trigger a group effect before any cube has detached.
+    const wave = egg.ids.has(k) ? egg.strength : 0;
+    const special = wave * smooth(clamp((t - 0.09) / 0.17));
     const near = pointer
       ? clamp(
           1 -
@@ -168,7 +170,8 @@ export function render(ctx, scene) {
     if (reveal < 1) {
       ctx.save();
       ctx.globalAlpha = 1 - reveal * reveal;
-      ctx.drawImage(img, x, y, w, h);
+      const lift = (wave - special) * Math.min(h * 0.06, 4);
+      ctx.drawImage(img, x, y - lift, w, h);
       ctx.restore();
     }
     for (let i = 0; i < 25; i++) {
@@ -203,12 +206,14 @@ export function render(ctx, scene) {
         rotation = r;
         alpha = opacity;
         const pull = Math.sin(Math.PI * clamp(fraction * 6));
+        // Let the cubes separate locally before travelling across a wide row.
+        const travel = origin.dragged ? smooth(f) : f;
         px +=
-          (targetX - px) * f +
+          (targetX - px) * travel +
           dx * w * config.spread +
           (origin.x - (col + 0.5) / 5) * w * 0.12 * pull;
         py +=
-          (targetY - py) * f +
+          (targetY - py) * travel +
           dy * h * 0.76 +
           (origin.y - (row + 0.5) / 5) * h * 0.12 * pull;
         if (t === 1 && scene.active === k) {
@@ -250,7 +255,10 @@ export function render(ctx, scene) {
       }
       const offset = j * 2;
       for (let n = 0; n < 2; n++) {
-        const goal = force * 34 * (n ? Math.sin(angle) : Math.cos(angle));
+        const goal =
+          force *
+          (pointer?.spin ? 34 : 34 * smooth(clamp(departure / 0.25))) *
+          (n ? Math.sin(angle) : Math.cos(angle));
         offsets[offset + n] +=
           (goal - offsets[offset + n]) *
           clamp(scene.delta / (force ? 60 : 120));
@@ -265,7 +273,7 @@ export function render(ctx, scene) {
         const distance = Math.hypot(px - lastX, py - lastY);
         if (
           continuing &&
-          origin.energy > 1.3 &&
+          origin.energy > 1.03 &&
           alpha > 0 &&
           distance > 0.5 &&
           distance < w / 2

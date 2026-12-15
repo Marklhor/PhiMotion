@@ -69,7 +69,13 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   }
   function reset() {
     scene.origins.forEach((o) =>
-      Object.assign(o, { x: 0.5, y: 0.5, energy: 1, finished: -500 }),
+      Object.assign(o, {
+        x: 0.5,
+        y: 0.5,
+        energy: 1,
+        dragged: false,
+        finished: -500,
+      }),
     );
     motion.enter(-1);
     motion.progress.fill(0);
@@ -317,20 +323,20 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     );
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
-    motion.enter(id);
+    motion.enter(id, speed);
     scene.trailId = -1;
     scene.active = id;
     if (id < 0) return;
     const b = scene.boxes[slot],
-      energy = 0.7 + 1.1 * clamp((speed - 150) / 600);
+      energy = 0.9 + 0.18 * clamp((speed - 150) / 600);
     if (!motion.progress[id])
       scene.origins[id] = {
         x: clamp((pt.x - b.x) / b.w),
         y: clamp((pt.y - b.y) / b.h),
         energy,
+        dragged: true,
         finished: -500,
       };
-    motion.rate[id] *= energy;
     hits.set(id, scene.clock);
     const n = level(hits, scene.clock);
     if (n > scene.egg.level && scene.clock >= cooldown)

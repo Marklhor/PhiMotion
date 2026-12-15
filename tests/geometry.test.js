@@ -145,4 +145,9 @@ test("dispersion reveals moving fragments over a continuous logo in both directi
   assert.equal(sample(0.25).filter(([size]) => size === 5).length, 0);
   assert.deepEqual(sample(0.065), mid);
   assert.deepEqual(sample(0.001), first);
+  scene.egg = { ids: new Set([0]), strength: 1, level: 8 };
+  assert.ok(
+    sample(0.03)[0][1] > 0.97,
+    "a group effect must not break apart a barely touched icon",
+  );
 });

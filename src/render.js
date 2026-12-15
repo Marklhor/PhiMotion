@@ -21,7 +21,21 @@ const corners = [
   [1, 1, -1],
   [-1, 1, -1],
 ];
-function cube(ctx, img, i, x, y, w, h, r, alpha, config, progress, light) {
+function cube(
+  ctx,
+  img,
+  i,
+  x,
+  y,
+  w,
+  h,
+  r,
+  alpha,
+  config,
+  progress,
+  light,
+  relief = 1,
+) {
   if (alpha <= 0) return;
   const a = Math.cos(r),
     b = Math.sin(r),
@@ -61,18 +75,19 @@ function cube(ctx, img, i, x, y, w, h, r, alpha, config, progress, light) {
         1,
       );
     } else {
+      ctx.globalAlpha = alpha * relief;
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, 1, 1);
-      ctx.globalAlpha = alpha * progress * 0.78;
+      ctx.globalAlpha = alpha * relief * progress * 0.78;
       ctx.fillStyle = config.theme[progress > 0.66 ? 2 : 1];
       ctx.fillRect(0, 0, 1, 1);
-      ctx.globalAlpha = alpha * (1 - normal) * 0.45;
+      ctx.globalAlpha = alpha * relief * (1 - normal) * 0.45;
       ctx.fillStyle = "#101524";
       ctx.fillRect(0, 0, 1, 1);
     }
     const intensity = Math.min(1, Math.abs(r) * 3);
     ctx.globalAlpha =
-      alpha * intensity * (0.28 + light + 0.22 * Math.cos(r * 3 + j));
+      alpha * relief * intensity * (0.28 + light + 0.22 * Math.cos(r * 3 + j));
     const bevel = config.bevel;
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, 1, bevel);
@@ -183,13 +198,13 @@ export function render(ctx, scene) {
       let rotation, alpha, u;
       if (rebuild) {
         const rowStart = [7, 4, 2, 1, 0][row] / 13;
-        u =
-          1 -
-          clamp(
-            ((t - 0.5) * 2 - rowStart - random(j + config.seed) * 0.055) / 0.39,
-          );
+        const startTime = rowStart + random(j + config.seed) * 0.055;
+        // Transparent corners must land with the visible part of the last row.
+        const endTime = row === 0 ? 1 : startTime + 0.39;
+        u = 1 - clamp(((t - 0.5) * 2 - startTime) / (endTime - startTime));
         px += (random(j) * 2 - 1) * w * u;
         py += h * (u - 0.12 * Math.sin(u * 6) * clamp(1 - u * 3));
+        if (row === 0) py -= h * 0.23 * Math.sin(Math.PI * u);
         rotation = u * 2;
         alpha = 1 - u;
       } else {
@@ -303,6 +318,7 @@ export function render(ctx, scene) {
         config,
         u,
         force * 0.3,
+        rebuild ? smooth(clamp(u / 0.24)) : 1,
       );
     }
   }

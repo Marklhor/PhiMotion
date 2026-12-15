@@ -151,3 +151,29 @@ test("dispersion reveals moving fragments over a continuous logo in both directi
     "a group effect must not break apart a barely touched icon",
   );
 });
+
+test("the five top tiles land together before the whole texture takes over", () => {
+  const { scene, ctx } = movingIcon();
+  scene.pointer = null;
+  scene.mode = "auto";
+  scene.next = [1];
+  scene.boxes.push({ ...scene.boxes[0], x: 80 });
+  const rotations = [],
+    draws = [];
+  ctx.rotate = (angle) => rotations.push(angle);
+  ctx.drawImage = (...args) => draws.push(args.length);
+  for (const t of [0.98, 0.995, 0.9999, 1]) {
+    rotations.length = draws.length = 0;
+    scene.phase = t / 1.12;
+    render(ctx, scene);
+    if (t === 1) {
+      assert.deepEqual(draws, [5]);
+      assert.equal(rotations.length, 0);
+    } else {
+      assert.equal(rotations.length, 25);
+      assert.ok(rotations.slice(0, 5).every((angle) => angle > 0));
+      assert.ok(rotations.slice(5).every((angle) => angle === 0));
+      assert.ok(!draws.includes(5));
+    }
+  }
+});

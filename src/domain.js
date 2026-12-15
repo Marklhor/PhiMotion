@@ -67,6 +67,32 @@ export function options(input = {}) {
     throw new RangeError("thresholds");
   return Object.freeze(result);
 }
+// Clip a pointer segment to the interior of each skipped target, in travel order.
+export function crossedIcons(boxes, from, to) {
+  const crossings = [];
+  for (const box of boxes) {
+    const { x, y, w, h } = box.hit ?? box;
+    const dx = to.x - from.x,
+      dy = to.y - from.y;
+    if (
+      (!dx && (from.x < x || from.x >= x + w)) ||
+      (!dy && (from.y < y || from.y >= y + h))
+    )
+      continue;
+    const left = dx ? (x - from.x) / dx : -Infinity;
+    const right = dx ? (x + w - from.x) / dx : Infinity;
+    const top = dy ? (y - from.y) / dy : -Infinity;
+    const bottom = dy ? (y + h - from.y) / dy : Infinity;
+    const entry = Math.max(Math.min(left, right), Math.min(top, bottom));
+    const exit = Math.min(Math.max(left, right), Math.max(top, bottom));
+    if (entry > 0 && exit < 1 && entry < exit) {
+      const t = (entry + exit) / 2;
+      crossings.push({ x: from.x + t * dx, y: from.y + t * dy, t });
+    }
+  }
+  return crossings.sort((a, b) => a.t - b.t);
+}
+
 export class Motion {
   constructor(n, config) {
     if (!Number.isInteger(n) || n < 1 || n > 64) throw new RangeError("icons");

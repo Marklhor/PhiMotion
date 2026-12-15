@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { options, Motion, Governor, scatter, level } from "../src/domain.js";
+import {
+  crossedIcons,
+  options,
+  Motion,
+  Governor,
+  scatter,
+  level,
+} from "../src/domain.js";
+test("a fast swipe crosses only intervening icons in travel order", () => {
+  const boxes = [0, 50, 100, 150].map((x) => ({ x, y: 0, w: 36, h: 36 }));
+  const from = { x: 10, y: 15 },
+    to = { x: 170, y: 15 };
+  assert.deepEqual(
+    crossedIcons(boxes, from, to).map((p) => p.x),
+    [68, 118],
+  );
+  assert.deepEqual(
+    crossedIcons(boxes, to, from).map((p) => p.x),
+    [118, 68],
+  );
+  assert.deepEqual(
+    crossedIcons(boxes, { x: 10, y: 38 }, { x: 170, y: 38 }),
+    [],
+  );
+  assert.deepEqual(crossedIcons(boxes, from, { x: 49, y: 15 }), []);
+});
 test("A-B-A keeps progress and grants only one forward owner", () => {
   const m = new Motion(3, options({ durationMs: 1000 }));
   m.enter(0);

@@ -246,7 +246,15 @@ export function render(ctx, scene) {
         rotation = u * 2;
         alpha = 1 - u;
       } else {
-        const delay = (random(j + config.seed) * 0.035) / origin.energy;
+        // Brief crossings can end before the random stagger has elapsed.
+        const first =
+          dragged &&
+          origin.quickPass &&
+          Math.min(4, Math.floor(origin.x * 5)) === col &&
+          Math.min(4, Math.floor(origin.y * 5)) === row;
+        const delay = first
+          ? 0
+          : (random(j + config.seed) * 0.035) / origin.energy;
         const fraction = clamp((departure - delay) / (1 - delay));
         const [f, dx, dy, r, opacity] = scatter(
           i,

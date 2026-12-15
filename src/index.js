@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   options,
+  crossedIcons,
   Motion,
   Governor,
   clamp,
@@ -32,6 +33,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     visible = true,
     state = "playing",
     gesture,
+    manualPlay = false,
     hold,
     tap,
     beforeTap,
@@ -87,6 +89,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     scene.incoming = null;
   }
   function reset() {
+    manualPlay = false;
     scene.origins.forEach((o) =>
       Object.assign(o, {
         x: 0.5,
@@ -193,6 +196,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     set("playing");
   }
   function pause() {
+    manualPlay = false;
     set("paused");
   }
   function reverse() {
@@ -266,7 +270,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     } else if (
       !tap &&
       !gesture?.pending &&
-      (state === "playing" || (scene.mode === "manual" && state !== "paused"))
+      (state === "playing" || (scene.mode === "manual" && manualPlay))
     ) {
       scene.clock += dt;
       if (scene.reverse)
@@ -309,19 +313,20 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     }
     draw();
     if (
-      state === "stopped" &&
+      state !== "playing" &&
+      manualPlay &&
       scene.mode === "manual" &&
       !gesture &&
       !motion.progress.some(Boolean) &&
       !scene.egg.level
     )
-      reset();
+      manualPlay = false;
     const running = rewind
       ? scene.reverse < 1
       : !tap &&
         !gesture?.pending &&
         (state === "playing" ||
-          (state === "stopped" &&
+          (manualPlay &&
             scene.mode === "manual" &&
             (motion.progress.some(Boolean) || scene.egg.level || gesture)));
     if (running || settle > 0 || gesture?.drag) wake();
@@ -331,9 +336,18 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
+  // A short crossing may start and finish between two animation frames.
+  function finishContact() {
+    const id = motion.active;
+    if (id < 0 || !scene.origins[id].dragRate) return;
+    if (motion.progress[id] < 0.04) {
+      scene.origins[id].quickPass = true;
+      motion.progress[id] = 0.04;
+    }
+  }
   function drag(pt, speed) {
     scene.pointer = pt;
-    if (state === "paused") return;
+    manualPlay = true;
     if (scene.mode === "auto") {
       motion.progress.set(
         ids.map((i) => {
@@ -359,6 +373,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     });
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
+    finishContact();
     motion.enter(id, speed);
     scene.trailId = -1;
     scene.active = id;
@@ -390,6 +405,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     tap = null;
     gesture = null;
     scene.pointer = null;
+    finishContact();
     motion.enter(-1);
     scene.active = -1;
     idle = scene.clock;
@@ -455,7 +471,14 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     if (Math.abs(g.turn) > 2.1)
       pt.spin = Math.sign(g.turn) * Math.min(1.6, Math.abs(g.turn) / 4);
     g.angle = angle;
-    drag(pt, (1000 * Math.hypot(dx, dy)) / Math.max(1, e.timeStamp - g.time));
+    const distance = Math.hypot(dx, dy);
+    const speed = (1000 * distance) / Math.max(1, e.timeStamp - g.time);
+    // Follow the actual segment even when the browser coalesces pointer events.
+    if (distance > 12) {
+      for (const point of crossedIcons(scene.boxes, g.pt, pt))
+        drag(point, speed);
+    }
+    drag(pt, speed);
     g.pt = pt;
     g.time = e.timeStamp;
     wake();

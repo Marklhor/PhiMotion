@@ -107,6 +107,27 @@ function movingIcon() {
   return { scene, ctx, strokes: () => strokes };
 }
 
+test("a fast drag presses the intact icon before gradually releasing its cubes", () => {
+  const { scene, ctx } = movingIcon();
+  Object.assign(scene.origins[0], { dragged: true, energy: 1.08 });
+  function sample(ms) {
+    scene.progress[0] = (ms * 0.85) / scene.config.durationMs;
+    let base;
+    ctx.drawImage = (...args) => {
+      if (args.length === 5) base = { width: args[3], alpha: ctx.globalAlpha };
+    };
+    render(ctx, scene);
+    return base;
+  }
+  const first = sample(100);
+  assert.ok(first.width < 42 && first.width > 40);
+  assert.ok(first.alpha > 0.99);
+  const mid = sample(400);
+  assert.ok(mid.alpha > 0.75 && mid.alpha < first.alpha);
+  assert.equal(sample(900), undefined);
+  assert.deepEqual(sample(400), mid);
+});
+
 test("nearby pointers cannot pull an intact logo or disturb returning fragments", () => {
   const { scene, ctx } = movingIcon();
   scene.active = -1;

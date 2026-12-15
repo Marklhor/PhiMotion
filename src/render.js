@@ -137,12 +137,16 @@ export function render(ctx, scene) {
   for (let k = 0; k < images.length; k++) {
     const start = boxes[order[k]],
       end = boxes[next[k]];
-    const t =
+    const origin = origins[k];
+    const raw =
       mode === "auto"
         ? order[k] === next[k]
           ? 0
           : clamp((phase - 0.05 * (k % 3)) * 1.12)
         : progress[k];
+    // Ease fresh drags in both directions without resetting an interrupted return.
+    const dragged = mode === "manual" && origin.dragged;
+    const t = dragged ? raw * (0.32 + 0.68 * raw) : raw;
     const rebuild = mode === "auto" && t > 0.5;
     const img =
       rebuild && scene.incoming?.id === k ? scene.incoming.image : images[k];
@@ -173,7 +177,6 @@ export function render(ctx, scene) {
       (box.x + (box.w - home.w * fit) / 2) * (1 - reverse) + home.x * reverse;
     const y =
       (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
-    const origin = origins[k];
     // A quick sweep can trigger a group effect before any cube has detached.
     const wave = egg.ids.has(k) ? egg.strength : 0;
     const special = wave * smooth(clamp((t - 0.09) / 0.17));
@@ -198,7 +201,17 @@ export function render(ctx, scene) {
       ctx.save();
       ctx.globalAlpha = 1 - reveal * reveal;
       const lift = (wave - special) * Math.min(h * 0.06, 4);
-      ctx.drawImage(img, x, y - lift, w, h);
+      // Give immediate contact feedback while the texture is still intact.
+      const inset = dragged
+        ? 0.018 * smooth(clamp(raw / 0.05)) * (1 - reveal)
+        : 0;
+      ctx.drawImage(
+        img,
+        x + w * inset,
+        y - lift + h * inset,
+        w * (1 - 2 * inset),
+        h * (1 - 2 * inset),
+      );
       ctx.restore();
     }
     for (let i = 0; i < 25; i++) {
@@ -236,13 +249,14 @@ export function render(ctx, scene) {
         const pull = Math.sin(Math.PI * clamp(fraction * 6));
         // Let the cubes separate locally before travelling across a wide row.
         const travel = origin.dragged ? smooth(f) : f;
+        const spread = dragged ? 0.4 + 0.6 * smooth(clamp(fraction / 0.28)) : 1;
         px +=
           (targetX - px) * travel +
-          dx * w * config.spread +
+          dx * w * config.spread * spread +
           (origin.x - (col + 0.5) / 5) * w * 0.12 * pull;
         py +=
           (targetY - py) * travel +
-          dy * h * 0.76 +
+          dy * h * 0.76 * spread +
           (origin.y - (row + 0.5) / 5) * h * 0.12 * pull;
         if (t === 1 && scene.active === k) {
           px += Math.cos(i * golden + clock * 0.002) * 12;
@@ -300,7 +314,8 @@ export function render(ctx, scene) {
       for (let n = 0; n < 2; n++) {
         const goal =
           force *
-          (pointer?.spin ? 34 : 34 * smooth(clamp(departure / 0.25))) *
+          34 *
+          smooth(clamp(departure / (pointer?.spin ? 0.16 : 0.25))) *
           (n ? Math.sin(angle) : Math.cos(angle));
         offsets[offset + n] +=
           (goal - offsets[offset + n]) *

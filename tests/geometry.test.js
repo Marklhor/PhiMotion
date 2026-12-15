@@ -30,7 +30,11 @@ for (const reverse of [0, 0.5, 1]) {
       };
       const draws = [];
       const ctx = {
-        clearRect() {},
+        canvas: { width: 176, height: 101 },
+        resetTransform() {},
+        clearRect(...rect) {
+          assert.deepEqual(rect, [0, 0, 176, 101]);
+        },
         save() {},
         restore() {},
         drawImage(...args) {

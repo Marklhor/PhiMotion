@@ -103,7 +103,12 @@ export function render(ctx, scene) {
     reverse,
     offsets,
   } = scene;
-  ctx.clearRect(0, 0, width, height);
+  // The backing store rounds fractional CSS dimensions up to whole pixels.
+  // Clear it in device space, including the last row and column.
+  ctx.save();
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
   const targetX = width * config.targetX,
     targetY = height * config.targetY + 8;
   for (let k = 0; k < images.length; k++) {

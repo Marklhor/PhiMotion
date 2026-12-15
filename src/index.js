@@ -355,13 +355,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     }
     const slot = scene.boxes.findIndex((box) => {
       const b = box.hit ?? box;
-      const pad = box.hit ? 0 : 3;
-      return (
-        pt.x >= b.x - pad &&
-        pt.x < b.x + b.w + pad &&
-        pt.y >= b.y - pad &&
-        pt.y < b.y + b.h + pad
-      );
+      return pt.x >= b.x && pt.x < b.x + b.w && pt.y >= b.y && pt.y < b.y + b.h;
     });
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;

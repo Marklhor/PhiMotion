@@ -107,6 +107,24 @@ function movingIcon() {
   return { scene, ctx, strokes: () => strokes };
 }
 
+test("nearby pointers cannot pull an intact logo or disturb returning fragments", () => {
+  const { scene, ctx } = movingIcon();
+  scene.active = -1;
+  scene.pointer = { x: 53, y: 41, spin: 1 };
+  scene.progress[0] = 0;
+  const draws = [];
+  ctx.drawImage = (_, ...args) => draws.push(args);
+  render(ctx, scene);
+  assert.deepEqual(draws, [[10, 20, 42, 42]]);
+  scene.progress[0] = 0.25;
+  render(ctx, scene);
+  assert.ok(scene.offsets.every((value) => value === 0));
+  scene.active = 0;
+  scene.pointer.x = 51;
+  render(ctx, scene);
+  assert.ok(scene.offsets.some((value) => value !== 0));
+});
+
 test("fast strokes end on departure, including all intermediate return frames", () => {
   const { scene, ctx, strokes } = movingIcon();
   render(ctx, scene);

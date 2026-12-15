@@ -177,13 +177,6 @@ export function render(ctx, scene) {
     // A quick sweep can trigger a group effect before any cube has detached.
     const wave = egg.ids.has(k) ? egg.strength : 0;
     const special = wave * smooth(clamp((t - 0.09) / 0.17));
-    const near = pointer
-      ? clamp(
-          1 -
-            Math.hypot(pointer.x - x - w / 2, pointer.y - y - h / 2) /
-              (w * 1.618),
-        )
-      : 0;
     if (!special && (t === 0 || (t === 1 && rebuild))) {
       // Highlight completion without ever enlarging the assembled logo.
       const pulse = clamp(1 - (clock - origin.finished) / 377);
@@ -191,9 +184,7 @@ export function render(ctx, scene) {
         ctx.save();
         ctx.filter = "brightness(" + (1 + 0.06 * pulse) + ")";
       }
-      const shiftX = pointer ? (pointer.x - x - w / 2) * near * 0.14 : 0;
-      const shiftY = pointer ? (pointer.y - y - h / 2) * near * 0.14 : 0;
-      ctx.drawImage(img, x + shiftX, y + shiftY, w, h);
+      ctx.drawImage(img, x, y, w, h);
       if (pulse) ctx.restore();
       continue;
     }
@@ -295,9 +286,10 @@ export function render(ctx, scene) {
       }
       if (!rebuild)
         alpha *= Math.max(special, reveal * smooth(clamp(rotation / 0.12)));
-      const dist = pointer
-        ? Math.hypot(px - pointer.x, py - pointer.y)
-        : Infinity;
+      const dist =
+        pointer && k === scene.active
+          ? Math.hypot(px - pointer.x, py - pointer.y)
+          : Infinity;
       let force = clamp(1 - dist / 55),
         angle = pointer ? Math.atan2(py - pointer.y, px - pointer.x) : 0;
       if (pointer?.spin) {

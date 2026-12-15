@@ -102,6 +102,17 @@ function cube(
   }
   ctx.restore();
 }
+// Advance the 250 ms pose to 100 ms, then taper the lead to zero by 800 ms.
+// Use the original rate so returning and re-entering follow the same path.
+function contactProgress(progress, rate) {
+  const end = Math.min(1, 800 * rate);
+  if (progress >= end) return progress;
+  const time = progress / end;
+  const lead =
+    time < 0.125 ? 1 - (1 - 8 * time) ** 2 : 1 - smooth((time - 0.125) / 0.875);
+  return progress + end * (150 / 800) * lead;
+}
+
 export function render(ctx, scene) {
   const {
     width,
@@ -145,8 +156,9 @@ export function render(ctx, scene) {
           : clamp((phase - 0.05 * (k % 3)) * 1.12)
         : progress[k];
     // Ease fresh drags in both directions without resetting an interrupted return.
-    const dragged = mode === "manual" && origin.dragged;
-    const t = dragged ? raw * (0.32 + 0.68 * raw) : raw;
+    const dragged = mode === "manual" && origin.dragRate > 0;
+    const position = dragged ? contactProgress(raw, origin.dragRate) : raw;
+    const t = dragged ? position * (0.32 + 0.68 * position) : position;
     const rebuild = mode === "auto" && t > 0.5;
     const img =
       rebuild && scene.incoming?.id === k ? scene.incoming.image : images[k];
@@ -203,7 +215,7 @@ export function render(ctx, scene) {
       const lift = (wave - special) * Math.min(h * 0.06, 4);
       // Give immediate contact feedback while the texture is still intact.
       const inset = dragged
-        ? 0.018 * smooth(clamp(raw / 0.05)) * (1 - reveal)
+        ? 0.018 * smooth(clamp(position / 0.05)) * (1 - reveal)
         : 0;
       ctx.drawImage(
         img,
@@ -248,7 +260,7 @@ export function render(ctx, scene) {
         alpha = opacity;
         const pull = Math.sin(Math.PI * clamp(fraction * 6));
         // Let the cubes separate locally before travelling across a wide row.
-        const travel = origin.dragged ? smooth(f) : f;
+        const travel = dragged ? smooth(f) : f;
         const spread = dragged ? 0.4 + 0.6 * smooth(clamp(fraction / 0.28)) : 1;
         px +=
           (targetX - px) * travel +

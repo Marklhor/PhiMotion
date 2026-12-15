@@ -107,9 +107,12 @@ function movingIcon() {
   return { scene, ctx, strokes: () => strokes };
 }
 
-test("a fast drag presses the intact icon before gradually releasing its cubes", () => {
+test("drag reaches the former 250 ms pose at 100 ms and rejoins the curve at 800 ms", () => {
   const { scene, ctx } = movingIcon();
-  Object.assign(scene.origins[0], { dragged: true, energy: 1.08 });
+  Object.assign(scene.origins[0], {
+    dragRate: 0.85 / scene.config.durationMs,
+    energy: 1.08,
+  });
   function sample(ms) {
     scene.progress[0] = (ms * 0.85) / scene.config.durationMs;
     let base;
@@ -121,10 +124,16 @@ test("a fast drag presses the intact icon before gradually releasing its cubes",
   }
   const first = sample(100);
   assert.ok(first.width < 42 && first.width > 40);
-  assert.ok(first.alpha > 0.99);
+  function originalAlpha(ms) {
+    const p = (ms * 0.85) / scene.config.durationMs;
+    const x = Math.min(1, (p * (0.32 + 0.68 * p) * 1.08) / 0.13);
+    return 1 - (x * x * (3 - 2 * x)) ** 2;
+  }
+  assert.ok(Math.abs(first.alpha - originalAlpha(250)) < 1e-10);
   const mid = sample(400);
-  assert.ok(mid.alpha > 0.75 && mid.alpha < first.alpha);
-  assert.equal(sample(900), undefined);
+  assert.ok(mid.alpha < sample(250).alpha && sample(250).alpha < first.alpha);
+  assert.ok(sample(600).alpha < mid.alpha);
+  assert.equal(sample(800), undefined);
   assert.deepEqual(sample(400), mid);
 });
 

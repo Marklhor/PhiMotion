@@ -92,7 +92,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         x: 0.5,
         y: 0.5,
         energy: 1,
-        dragged: false,
+        dragRate: 0,
         finished: -500,
       }),
     );
@@ -370,7 +370,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         x: clamp((pt.x - b.x) / b.w),
         y: clamp((pt.y - b.y) / b.h),
         energy,
-        dragged: true,
+        dragRate: motion.rate[id],
         finished: -500,
       };
     hits.set(id, scene.clock);

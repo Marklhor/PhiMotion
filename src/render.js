@@ -159,6 +159,18 @@ export function render(ctx, scene) {
       if (pulse) ctx.restore();
       continue;
     }
+    // Keep a continuous texture until the fragments have room to separate.
+    // Derive the blend from progress so reversing retraces the same transition.
+    const departure = mode === "auto" ? t * 2 : t;
+    const reveal = rebuild
+      ? 1
+      : Math.max(special, smooth(clamp((departure * origin.energy) / 0.13)));
+    if (reveal < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - reveal * reveal;
+      ctx.drawImage(img, x, y, w, h);
+      ctx.restore();
+    }
     for (let i = 0; i < 25; i++) {
       const j = k * 25 + i,
         row = Math.floor(i / 5),
@@ -178,7 +190,8 @@ export function render(ctx, scene) {
         rotation = u * 2;
         alpha = 1 - u;
       } else {
-        const fraction = mode === "auto" ? t * 2 : t;
+        const delay = (random(j + config.seed) * 0.035) / origin.energy;
+        const fraction = clamp((departure - delay) / (1 - delay));
         const [f, dx, dy, r, opacity] = scatter(
           i,
           fraction,
@@ -224,6 +237,8 @@ export function render(ctx, scene) {
         alpha += (1 - alpha) * special;
         rotation += Math.sin(a) * special;
       }
+      if (!rebuild)
+        alpha *= Math.max(special, reveal * smooth(clamp(rotation / 0.12)));
       const dist = pointer
         ? Math.hypot(px - pointer.x, py - pointer.y)
         : Infinity;
@@ -275,7 +290,7 @@ export function render(ctx, scene) {
         py,
         w / 5,
         h / 5,
-        rotation + force * 0.45,
+        rotation + force * 0.45 * reveal,
         alpha,
         config,
         u,

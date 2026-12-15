@@ -62,7 +62,7 @@ for (const reverse of [0, 0.5, 1]) {
   );
 }
 
-test("fast strokes end on departure, including all intermediate return frames", () => {
+function movingIcon() {
   const scene = {
     boxes: [{ x: 10, y: 20, w: 42, h: 42 }],
     images: [{ naturalWidth: 80, naturalHeight: 80 }],
@@ -104,16 +104,45 @@ test("fast strokes end on departure, including all intermediate return frames", 
       assert.ok(w <= 1 && h <= 1, "unexpected rectangle outside cube face");
     },
   };
+  return { scene, ctx, strokes: () => strokes };
+}
+
+test("fast strokes end on departure, including all intermediate return frames", () => {
+  const { scene, ctx, strokes } = movingIcon();
   render(ctx, scene);
   scene.progress[0] = 0.26;
   render(ctx, scene);
-  assert.ok(strokes > 0);
-  strokes = 0;
+  const count = strokes();
+  assert.ok(count > 0);
   scene.active = -1;
   for (const t of [0.25, 0.15, 0.05, 0.01, 0.001, 0]) {
     scene.progress[0] = t;
     if (t < 0.2) scene.pointer = null;
     render(ctx, scene);
-    assert.equal(strokes, 0);
+    assert.equal(strokes(), count);
   }
+});
+
+test("dispersion reveals moving fragments over a continuous logo in both directions", () => {
+  const { scene, ctx } = movingIcon();
+  scene.pointer = null;
+  scene.origins[0].energy = 1;
+  function sample(t) {
+    scene.progress[0] = t;
+    const draws = [];
+    ctx.drawImage = (...args) => draws.push([args.length, ctx.globalAlpha]);
+    render(ctx, scene);
+    return draws;
+  }
+  const first = sample(0.001);
+  assert.equal(first.length, 1);
+  assert.equal(first[0][0], 5);
+  assert.ok(first[0][1] > 0.99);
+  const mid = sample(0.065);
+  assert.equal(mid[0][0], 5);
+  assert.ok(mid[0][1] > 0 && mid[0][1] < 1);
+  assert.ok(mid.length > 1 && mid.length < 26);
+  assert.equal(sample(0.25).filter(([size]) => size === 5).length, 0);
+  assert.deepEqual(sample(0.065), mid);
+  assert.deepEqual(sample(0.001), first);
 });

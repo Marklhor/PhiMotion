@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: MPL-2.0
+export const golden = Math.PI * (3 - Math.sqrt(5));
+export const clamp = (x) => Math.min(1, Math.max(0, x));
+export const smooth = (x) => x * x * (3 - 2 * x);
+export const random = (i) => {
+  const x = Math.sin(47.133 * i + 19) * 27491;
+  return x - Math.floor(x);
+};
+export const MarklhorTheme = Object.freeze([
+  "#e98232",
+  "#8dbcf4",
+  "#b19be8",
+  "#ffab65",
+  "#afca91",
+  "#e5e8ef",
+  "#1c2029",
+]);
+export const MarklhorPreset = Object.freeze({
+  durationMs: 2584,
+  returnMs: 5000,
+  reverseMs: 3000,
+  idleMs: 21000,
+  holdMs: 500,
+  doubleMs: 250,
+  dragMs: 180,
+  tolerancePx: 10,
+  targetX: 6 / 7,
+  targetY: 0.08,
+  spread: 1,
+  bevel: 0.08,
+  seed: 42,
+  suspendFps: 50,
+  resumeFps: 55,
+  theme: MarklhorTheme,
+});
+const ranges = {
+  targetX: [0, 1],
+  targetY: [0, 1],
+  spread: [0.1, 2],
+  bevel: [0, 0.2],
+  seed: [0, 1e6],
+  suspendFps: [31, 59],
+  resumeFps: [32, 60],
+  tolerancePx: [1, 50],
+};
+export function options(input = {}) {
+  const result = { ...MarklhorPreset };
+  for (const [k, v] of Object.entries(input)) {
+    if (!Object.hasOwn(result, k)) throw new TypeError(k);
+    if (k === "theme") {
+      if (
+        !Array.isArray(v) ||
+        v.length !== 7 ||
+        !Array.from(v).every(
+          (s) => typeof s === "string" && /^#[a-f0-9]{6}$/i.test(s),
+        )
+      )
+        throw new TypeError(k);
+      result.theme = Object.freeze([...v]);
+      continue;
+    }
+    const [min, max] = ranges[k] ?? [50, 120000];
+    if (!Number.isFinite(v) || v < min || v > max) throw new RangeError(k);
+    result[k] = v;
+  }
+  if (result.dragMs >= result.holdMs || result.resumeFps <= result.suspendFps)
+    throw new RangeError("thresholds");
+  return Object.freeze(result);
+}
+export class Motion {
+  constructor(n, config) {
+    if (!Number.isInteger(n) || n < 1 || n > 64) throw new RangeError("icons");
+    this.config = config;
+    this.progress = new Float64Array(n);
+    this.rate = new Float64Array(n);
+    this.active = -1;
+  }
+  enter(id) {
+    if (this.active === id) return;
+    if (this.active >= 0)
+      this.rate[this.active] =
+        -this.progress[this.active] / this.config.returnMs;
+    this.active = id;
+    if (id >= 0) this.rate[id] = 1 / this.config.durationMs;
+  }
+  tick(ms) {
+    for (let i = 0; i < this.rate.length; i++)
+      this.progress[i] = clamp(this.progress[i] + this.rate[i] * ms);
+  }
+}
+export function level(hits, now) {
+  let five = 0,
+    eight = 0;
+  for (const time of hits.values()) {
+    if (now - time < 5000) five++;
+    if (now - time < 8000) eight++;
+  }
+  return eight >= 13 ? 13 : five >= 8 ? 8 : five >= 5 ? 5 : five >= 3 ? 3 : 0;
+}
+export class Governor {
+  constructor(config) {
+    this.config = config;
+    this.suspended = false;
+    this.clear();
+  }
+  clear() {
+    this.elapsed = 0;
+    this.frames = 0;
+    this.slow = 0;
+    this.fast = 0;
+  }
+  sample(ms) {
+    this.elapsed += ms;
+    this.frames++;
+    if (this.elapsed < 500) return;
+    const fps = (1000 * this.frames) / this.elapsed;
+    this.fast = fps >= this.config.resumeFps ? this.fast + this.elapsed : 0;
+    this.slow = fps < this.config.suspendFps ? this.slow + this.elapsed : 0;
+    if (fps < 30 || this.slow >= 2000) this.suspended = true;
+    if (this.fast >= 5000) this.suspended = false;
+    this.elapsed = this.frames = 0;
+  }
+}
+// Normalized offset, rotation and opacity. Same inputs in either direction.
+export function scatter(i, t, x, y, energy) {
+  const distance = Math.hypot(
+    ((i % 5) + 0.5) / 5 - x,
+    (Math.floor(i / 5) + 0.5) / 5 - y,
+  );
+  const u = clamp((t - (distance * 0.095) / energy) * 1.18);
+  const a = golden * i + u * 5.2,
+    radius = Math.sin(Math.PI * u) * (1 - u * 0.73) * energy;
+  return [
+    smooth(u),
+    Math.cos(a) * radius,
+    Math.sin(a) * radius,
+    u * 4 * (0.5 + random(i)),
+    clamp((1 - u) * 3.5),
+  ];
+}

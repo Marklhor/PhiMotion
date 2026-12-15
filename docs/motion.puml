@@ -1,0 +1,31 @@
+@startuml
+title UC-018 — Retour sur A / Re-enter A
+actor Visitor
+participant "Pointer adapter" as Adapter
+participant Motion
+participant "Canvas renderer" as Canvas
+Visitor -> Adapter : move(A)
+Adapter -> Motion : enter(A)
+Motion -> Motion : rate[B] = -progress[B] / returnMs
+Motion -> Motion : active = A
+Motion -> Motion : rate[A] = 1 / durationMs
+Adapter -> Motion : tick(deltaMs)
+Adapter -> Canvas : render(scene)
+alt cancellation
+Adapter -> Motion : enter(-1)
+end
+@enduml
+
+@startuml
+title Playback intent / Intention de lecture
+[*] --> Playing
+Playing --> Paused : pause
+Paused --> Playing : play
+Playing --> Stopped : stop
+Paused --> Stopped : stop
+Stopped --> Playing : play
+Playing --> Reverse : hold
+Paused --> Reverse : hold
+Reverse --> Paused : release [prior = paused]
+Reverse --> Playing : release [prior = playing]
+@enduml

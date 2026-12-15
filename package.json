@@ -1,0 +1,14 @@
+{
+  "name": "phimotion",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MPL-2.0",
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  }
+}

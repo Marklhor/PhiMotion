@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: MPL-2.0
+import { golden, random, clamp, smooth, scatter } from "./domain.js";
+const weights = [
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6,
+];
+const faces = [
+  [0, 1, 2, 3],
+  [5, 4, 7, 6],
+  [1, 5, 6, 2],
+  [4, 0, 3, 7],
+  [4, 5, 1, 0],
+  [3, 2, 6, 7],
+];
+const corners = [
+  [-1, -1, 1],
+  [1, -1, 1],
+  [1, 1, 1],
+  [-1, 1, 1],
+  [-1, -1, -1],
+  [1, -1, -1],
+  [1, 1, -1],
+  [-1, 1, -1],
+];
+function cube(ctx, img, i, x, y, w, h, r, alpha, config, progress, light) {
+  if (alpha <= 0) return;
+  const a = Math.cos(r),
+    b = Math.sin(r),
+    c = Math.cos(r * 0.71),
+    d = Math.sin(r * 0.71);
+  const vertices = corners.map(([u, v, z]) => [
+    ((u * a + z * b) * w) / 2,
+    ((v * c + (u * b - z * a) * d) * h) / 2,
+  ]);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(r * 0.44);
+  ctx.globalAlpha = alpha;
+  const base = config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
+  for (let j = 0; j < 6; j++) {
+    const [p, q, , s] = faces[j].map((k) => vertices[k]);
+    const ux = q[0] - p[0],
+      uy = q[1] - p[1],
+      vx = s[0] - p[0],
+      vy = s[1] - p[1];
+    const normal = (ux * vy - uy * vx) / (w * h);
+    if (normal < 0.005) continue;
+    ctx.save();
+    ctx.transform(ux, uy, vx, vy, ...p);
+    if (!j) {
+      const sw = img.naturalWidth / 5,
+        sh = img.naturalHeight / 5;
+      ctx.drawImage(
+        img,
+        (i % 5) * sw,
+        Math.floor(i / 5) * sh,
+        sw,
+        sh,
+        0,
+        0,
+        1,
+        1,
+      );
+    } else {
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalAlpha = alpha * progress * 0.78;
+      ctx.fillStyle = config.theme[progress > 0.66 ? 2 : 1];
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalAlpha = alpha * (1 - normal) * 0.45;
+      ctx.fillStyle = "#101524";
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    const intensity = Math.min(1, Math.abs(r) * 3);
+    ctx.globalAlpha =
+      alpha * intensity * (0.28 + light + 0.22 * Math.cos(r * 3 + j));
+    const bevel = config.bevel;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 1, bevel);
+    ctx.fillRect(0, 0, bevel, 1);
+    ctx.fillStyle = "#101524";
+    ctx.fillRect(1 - bevel, 0, bevel, 1);
+    ctx.fillRect(0, 1 - bevel, 1, bevel);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+export function render(ctx, scene) {
+  const {
+    width,
+    height,
+    boxes,
+    images,
+    config,
+    phase,
+    order,
+    next,
+    mode,
+    progress,
+    pointer,
+    origins,
+    egg,
+    clock,
+    reverse,
+    offsets,
+  } = scene;
+  ctx.clearRect(0, 0, width, height);
+  const targetX = width * config.targetX,
+    targetY = height * config.targetY + 8;
+  for (let k = 0; k < images.length; k++) {
+    const img = images[k],
+      start = boxes[order[k]],
+      end = boxes[next[k]];
+    const t =
+      mode === "auto"
+        ? order[k] === next[k]
+          ? 0
+          : clamp((phase - 0.05 * (k % 3)) * 1.12)
+        : progress[k];
+    const rebuild = mode === "auto" && t > 0.5;
+    const home = boxes[k],
+      box = rebuild ? end : start;
+    const x = box.x + (home.x - box.x) * reverse,
+      y = box.y + (home.y - box.y) * reverse;
+    const { w, h } = box;
+    const origin = origins[k];
+    const special = egg.ids.has(k) ? egg.strength : 0;
+    const near = pointer
+      ? clamp(
+          1 -
+            Math.hypot(pointer.x - x - w / 2, pointer.y - y - h / 2) /
+              (w * 1.618),
+        )
+      : 0;
+    if (!special && (t === 0 || (t === 1 && rebuild))) {
+      const pulse = 1 + 0.05 * clamp(1 - (clock - origin.finished) / 377);
+      ctx.drawImage(
+        img,
+        x +
+          (w * (1 - pulse)) / 2 +
+          (pointer ? Math.sign(x + w / 2 - pointer.x) * near * 3 : 0),
+        y + (h * (1 - pulse)) / 2,
+        w * pulse,
+        h * pulse,
+      );
+      continue;
+    }
+    for (let i = 0; i < 25; i++) {
+      const j = k * 25 + i,
+        row = Math.floor(i / 5),
+        col = i % 5;
+      let px = x + ((col + 0.5) * w) / 5,
+        py = y + ((row + 0.5) * h) / 5;
+      let rotation, alpha, u;
+      if (rebuild) {
+        const rowStart = [7, 4, 2, 1, 0][row] / 13;
+        u =
+          1 -
+          clamp(
+            ((t - 0.5) * 2 - rowStart - random(j + config.seed) * 0.055) / 0.39,
+          );
+        px += (random(j) * 2 - 1) * w * u;
+        py += h * (u - 0.12 * Math.sin(u * 6) * clamp(1 - u * 3));
+        rotation = u * 2;
+        alpha = 1 - u;
+      } else {
+        const fraction = mode === "auto" ? t * 2 : t;
+        const [f, dx, dy, r, opacity] = scatter(
+          i,
+          fraction,
+          origin.x,
+          origin.y,
+          origin.energy,
+        );
+        u = f;
+        rotation = r;
+        alpha = opacity;
+        const pull = Math.sin(Math.PI * clamp(fraction * 6));
+        px +=
+          (targetX - px) * f +
+          dx * w * config.spread +
+          (origin.x - (col + 0.5) / 5) * w * 0.12 * pull;
+        py +=
+          (targetY - py) * f +
+          dy * h * 0.76 +
+          (origin.y - (row + 0.5) / 5) * h * 0.12 * pull;
+        if (t === 1 && scene.active === k) {
+          px += Math.cos(i * golden + clock * 0.002) * 12;
+          py += Math.sin(i * golden + clock * 0.002) * 12;
+          alpha = 0.18;
+        }
+      }
+      if (special) {
+        const bloom =
+          egg.level === 13 ? clamp((clock - egg.start) / egg.duration) : 0;
+        const a =
+            j * golden +
+            clock * 0.001 +
+            (bloom > 0.3
+              ? (j % 2 ? 1 : -1) * Math.sin(bloom * Math.PI) * 2
+              : 0),
+          rad =
+            Math.sqrt((j + 1) / (25 * images.length)) *
+            Math.min(width * 0.4, height * 0.35) *
+            (1 + 0.22 * Math.sin(5 * a) * Math.sin(bloom * Math.PI));
+        if (egg.level >= 8) {
+          px += (width * 0.5 + Math.cos(a) * rad - px) * special;
+          py += (height * 0.45 + Math.sin(a) * rad - py) * special;
+        } else py += Math.sin(a) * special * 12;
+        alpha += (1 - alpha) * special;
+        rotation += Math.sin(a) * special;
+      }
+      const dist = pointer
+        ? Math.hypot(px - pointer.x, py - pointer.y)
+        : Infinity;
+      let force = clamp(1 - dist / 55),
+        angle = pointer ? Math.atan2(py - pointer.y, px - pointer.x) : 0;
+      if (pointer?.spin) {
+        angle += pointer.spin;
+        force = clamp(1 - dist / 144);
+      }
+      const offset = j * 2;
+      for (let n = 0; n < 2; n++) {
+        const goal = force * 34 * (n ? Math.sin(angle) : Math.cos(angle));
+        offsets[offset + n] +=
+          (goal - offsets[offset + n]) *
+          clamp(scene.delta / (force ? 60 : 120));
+      }
+      px += offsets[offset];
+      py += offsets[offset + 1];
+      if (origin.energy > 1.3 && alpha > 0) {
+        ctx.globalAlpha = 0.16 * alpha;
+        ctx.fillStyle = config.theme[3];
+        ctx.fillRect(px - 2, py + 4, 3, 8);
+        ctx.globalAlpha = 1;
+      }
+      cube(
+        ctx,
+        img,
+        i,
+        px,
+        py,
+        w / 5,
+        h / 5,
+        rotation + force * 0.45,
+        alpha,
+        config,
+        u,
+        force * 0.3,
+      );
+    }
+  }
+}

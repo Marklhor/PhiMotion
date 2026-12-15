@@ -318,6 +318,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
     motion.enter(id);
+    scene.trailId = -1;
     scene.active = id;
     if (id < 0) return;
     const b = scene.boxes[slot],

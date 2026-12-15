@@ -111,6 +111,11 @@ export function render(ctx, scene) {
   ctx.restore();
   const targetX = width * config.targetX,
     targetY = height * config.targetY + 8;
+  // Only the icon currently under the pointer can leave motion streaks.
+  const trailId = mode === "manual" && pointer && !reverse ? scene.active : -1;
+  const previous = (scene.trail ??= new Float32Array(50));
+  const continuing = trailId >= 0 && scene.trailId === trailId;
+  scene.trailId = trailId;
   for (let k = 0; k < images.length; k++) {
     const img = images[k],
       start = boxes[order[k]],
@@ -237,11 +242,30 @@ export function render(ctx, scene) {
       }
       px += offsets[offset];
       py += offsets[offset + 1];
-      if (origin.energy > 1.3 && alpha > 0) {
-        ctx.globalAlpha = 0.16 * alpha;
-        ctx.fillStyle = config.theme[3];
-        ctx.fillRect(px - 2, py + 4, 3, 8);
-        ctx.globalAlpha = 1;
+      if (k === trailId) {
+        const lastX = previous[i * 2],
+          lastY = previous[i * 2 + 1];
+        previous[i * 2] = px;
+        previous[i * 2 + 1] = py;
+        const distance = Math.hypot(px - lastX, py - lastY);
+        if (
+          continuing &&
+          origin.energy > 1.3 &&
+          alpha > 0 &&
+          distance > 0.5 &&
+          distance < w / 2
+        ) {
+          ctx.save();
+          ctx.globalAlpha = 0.16 * alpha * clamp(distance / 4);
+          ctx.strokeStyle = config.theme[3];
+          ctx.lineWidth = Math.min(3, w / 20);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(lastX, lastY);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       cube(
         ctx,

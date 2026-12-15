@@ -119,9 +119,15 @@ export function render(ctx, scene) {
     const rebuild = mode === "auto" && t > 0.5;
     const home = boxes[k],
       box = rebuild ? end : start;
-    const x = box.x + (home.x - box.x) * reverse,
-      y = box.y + (home.y - box.y) * reverse;
-    const { w, h } = box;
+    // The slot determines the available space, never the texture's aspect ratio.
+    const fit = Math.min(1, box.w / home.w, box.h / home.h);
+    const scale = fit + (1 - fit) * reverse;
+    const w = home.w * scale,
+      h = home.h * scale;
+    const x =
+      (box.x + (box.w - home.w * fit) / 2) * (1 - reverse) + home.x * reverse;
+    const y =
+      (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
     const origin = origins[k];
     const special = egg.ids.has(k) ? egg.strength : 0;
     const near = pointer
@@ -132,16 +138,15 @@ export function render(ctx, scene) {
         )
       : 0;
     if (!special && (t === 0 || (t === 1 && rebuild))) {
-      const pulse = 1 + 0.05 * clamp(1 - (clock - origin.finished) / 377);
-      ctx.drawImage(
-        img,
-        x +
-          (w * (1 - pulse)) / 2 +
-          (pointer ? Math.sign(x + w / 2 - pointer.x) * near * 3 : 0),
-        y + (h * (1 - pulse)) / 2,
-        w * pulse,
-        h * pulse,
-      );
+      // Highlight completion without ever enlarging the assembled logo.
+      const pulse = clamp(1 - (clock - origin.finished) / 377);
+      if (pulse) {
+        ctx.save();
+        ctx.filter = "brightness(" + (1 + 0.06 * pulse) + ")";
+      }
+      const shift = pointer ? Math.sign(x + w / 2 - pointer.x) * near * 3 : 0;
+      ctx.drawImage(img, x + shift, y, w, h);
+      if (pulse) ctx.restore();
       continue;
     }
     for (let i = 0; i < 25; i++) {

@@ -12,13 +12,14 @@ import { render } from "./render.js";
 export { MarklhorTheme, MarklhorPreset } from "./domain.js";
 export function createPhiMotion(root, settings = {}, onState = () => {}) {
   const config = options(settings),
-    images = [...root.querySelectorAll("img")],
+    images = [...root.querySelectorAll("img:not([data-pm-reserve])")],
+    reserve = [...root.querySelectorAll("img[data-pm-reserve]")],
     count = images.length;
   const motion = new Motion(count, config),
     governor = new Governor(config);
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d");
-  if (!ctx || images.some((img) => !img.naturalWidth))
+  if (!ctx || [...images, ...reserve].some((img) => !img.naturalWidth))
     throw Error("Missing canvas or textures");
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "pm-surface";
@@ -43,9 +44,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     probe;
   const ids = images.map((_, i) => i),
     hits = new Map();
+  let remaining = reserve.length;
   const scene = {
     config,
-    images,
+    images: images.slice(),
     progress: motion.progress,
     origins: ids.map(() => ({ x: 0.5, y: 0.5, energy: 1, finished: -500 })),
     offsets: new Float32Array(count * 50),
@@ -66,6 +68,23 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       (id, i) => (next[id] = scene.order[batch[(i + 1) % batch.length]]),
     );
     scene.next = next;
+    // Draw without replacement. Only completed cycles consume a reserve image.
+    if (reserve.length && batch.length > 1) {
+      const index = Math.floor(Math.random() * remaining);
+      scene.incoming = { id: batch[0], image: reserve[index], index };
+    }
+  }
+  function acceptIncoming() {
+    const incoming = scene.incoming;
+    if (!incoming) return;
+    const { id, image, index } = incoming;
+    // Exhaust the current pool in random order before recycling outgoing logos.
+    remaining--;
+    reserve[index] = reserve[remaining];
+    reserve[remaining] = scene.images[id];
+    if (!remaining) remaining = reserve.length;
+    scene.images[id] = image;
+    scene.incoming = null;
   }
   function reset() {
     scene.origins.forEach((o) =>
@@ -120,9 +139,20 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const boxes = images.map((img) => {
       const r = img.getBoundingClientRect();
+      const cell = img.closest("[data-pm-cell]")?.getBoundingClientRect();
+      const hit = cell
+        ? {
+            x: cell.left - area.left,
+            y: cell.top - area.top + rise,
+            w: cell.width,
+            h: cell.height,
+          }
+        : null;
       return {
         x: r.left - area.left,
         y: r.top - area.top + rise,
+        hit,
+        contain: img.dataset.pmFit === "contain",
         w: r.width,
         h: r.height,
       };
@@ -244,7 +274,8 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       if (scene.mode === "auto") {
         scene.phase += dt / (config.durationMs * 2);
         if (scene.phase >= 1) {
-          scene.phase = 0;
+          scene.phase -= 1;
+          acceptIncoming();
           scene.order = scene.next;
           cycle++;
           shuffle();
@@ -311,16 +342,27 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         }),
       );
       motion.rate.set(motion.progress.map((v) => -v / config.returnMs));
-      if (scene.phase > 0.5) scene.order = scene.next;
+      if (scene.phase > 0.5) {
+        if (
+          scene.incoming &&
+          (scene.phase - 0.05 * (scene.incoming.id % 3)) * 1.12 > 0.5
+        )
+          acceptIncoming();
+        scene.order = scene.next;
+      }
+      scene.incoming = null;
       scene.mode = "manual";
     }
-    const slot = scene.boxes.findIndex(
-      (b) =>
-        pt.x >= b.x - 3 &&
-        pt.x < b.x + b.w + 3 &&
-        pt.y >= b.y - 3 &&
-        pt.y < b.y + b.h + 3,
-    );
+    const slot = scene.boxes.findIndex((box) => {
+      const b = box.hit ?? box;
+      const pad = box.hit ? 0 : 3;
+      return (
+        pt.x >= b.x - pad &&
+        pt.x < b.x + b.w + pad &&
+        pt.y >= b.y - pad &&
+        pt.y < b.y + b.h + pad
+      );
+    });
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
     motion.enter(id, speed);

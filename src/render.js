@@ -49,7 +49,10 @@ function cube(
   ctx.translate(x, y);
   ctx.rotate(r * 0.44);
   ctx.globalAlpha = alpha;
-  const base = config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
+  const base =
+    img.dataset?.pmEffect === "prism"
+      ? config.theme[1 + (i % 2)]
+      : config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
   for (let j = 0; j < 6; j++) {
     const [p, q, , s] = faces[j].map((k) => vertices[k]);
     const ux = q[0] - p[0],
@@ -132,8 +135,7 @@ export function render(ctx, scene) {
   const continuing = trailId >= 0 && scene.trailId === trailId;
   scene.trailId = trailId;
   for (let k = 0; k < images.length; k++) {
-    const img = images[k],
-      start = boxes[order[k]],
+    const start = boxes[order[k]],
       end = boxes[next[k]];
     const t =
       mode === "auto"
@@ -142,8 +144,26 @@ export function render(ctx, scene) {
           : clamp((phase - 0.05 * (k % 3)) * 1.12)
         : progress[k];
     const rebuild = mode === "auto" && t > 0.5;
-    const home = boxes[k],
-      box = rebuild ? end : start;
+    const img =
+      rebuild && scene.incoming?.id === k ? scene.incoming.image : images[k];
+    const effect = img.dataset?.pmEffect;
+    const slot = boxes[k];
+    let home = slot;
+    if (slot.contain) {
+      const scale = Math.min(
+        slot.w / img.naturalWidth,
+        slot.h / img.naturalHeight,
+      );
+      const w = img.naturalWidth * scale,
+        h = img.naturalHeight * scale;
+      home = {
+        x: slot.x + (slot.w - w) / 2,
+        y: slot.y + (slot.h - h) / 2,
+        w,
+        h,
+      };
+    }
+    const box = rebuild ? end : start;
     // The slot determines the available space, never the texture's aspect ratio.
     const fit = Math.min(1, box.w / home.w, box.h / home.h);
     const scale = fit + (1 - fit) * reverse;
@@ -171,8 +191,9 @@ export function render(ctx, scene) {
         ctx.save();
         ctx.filter = "brightness(" + (1 + 0.06 * pulse) + ")";
       }
-      const shift = pointer ? Math.sign(x + w / 2 - pointer.x) * near * 3 : 0;
-      ctx.drawImage(img, x + shift, y, w, h);
+      const shiftX = pointer ? (pointer.x - x - w / 2) * near * 0.14 : 0;
+      const shiftY = pointer ? (pointer.y - y - h / 2) * near * 0.14 : 0;
+      ctx.drawImage(img, x + shiftX, y + shiftY, w, h);
       if (pulse) ctx.restore();
       continue;
     }
@@ -198,7 +219,8 @@ export function render(ctx, scene) {
       let rotation, alpha, u;
       if (rebuild) {
         const rowStart = [7, 4, 2, 1, 0][row] / 13;
-        const startTime = rowStart + random(j + config.seed) * 0.055;
+        const stagger = effect === "steps" ? col / 4 : random(j + config.seed);
+        const startTime = rowStart + stagger * 0.055;
         // Transparent corners must land with the visible part of the last row.
         const endTime = row === 0 ? 1 : startTime + 0.39;
         u = 1 - clamp(((t - 0.5) * 2 - startTime) / (endTime - startTime));
@@ -235,6 +257,20 @@ export function render(ctx, scene) {
           px += Math.cos(i * golden + clock * 0.002) * 12;
           py += Math.sin(i * golden + clock * 0.002) * 12;
           alpha = 0.18;
+        }
+      }
+      if (effect) {
+        const envelope = Math.sin(Math.PI * u);
+        if (effect === "float")
+          py -= h * 0.1 * envelope * Math.sin(3 * Math.PI * u);
+        if (!rebuild && effect === "radial") {
+          px += (col - 2) * w * 0.07 * envelope;
+          py += (row - 2) * h * 0.07 * envelope;
+        }
+        if (!rebuild && effect === "spiral") {
+          px -= (row - 2) * w * 0.08 * envelope;
+          py += (col - 2) * h * 0.08 * envelope;
+          rotation += envelope * 0.4;
         }
       }
       if (special) {

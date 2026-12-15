@@ -152,6 +152,29 @@ test("dispersion reveals moving fragments over a continuous logo in both directi
   );
 });
 
+test("a reserve texture appears only on automatic reconstruction", () => {
+  const { scene, ctx } = movingIcon();
+  scene.pointer = null;
+  scene.mode = "auto";
+  scene.next = [1];
+  scene.boxes.push({ ...scene.boxes[0], x: 80 });
+  const image = { naturalWidth: 128, naturalHeight: 128 };
+  scene.incoming = { id: 0, image };
+  const seen = new Set();
+  ctx.drawImage = (img) => seen.add(img);
+  for (const [t, expected] of [
+    [0.08, scene.images[0]],
+    [0.97, image],
+    [1, image],
+    [0.08, scene.images[0]],
+  ]) {
+    seen.clear();
+    scene.phase = t / 1.12;
+    render(ctx, scene);
+    assert.deepEqual([...seen], [expected]);
+  }
+});
+
 test("the five top tiles land together before the whole texture takes over", () => {
   const { scene, ctx } = movingIcon();
   scene.pointer = null;

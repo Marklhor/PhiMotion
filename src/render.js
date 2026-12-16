@@ -1,5 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
-import { golden, random, clamp, smooth, scatter } from "./domain.js";
+import {
+  sweepHeight,
+  tileProfile,
+  golden,
+  random,
+  clamp,
+  smooth,
+  scatter,
+} from "./domain.js";
+const profiles = new WeakMap();
+function profileFor(img) {
+  if (!img?.ownerDocument) return null;
+  if (profiles.has(img)) return profiles.get(img);
+  const surface = img.ownerDocument.createElement("canvas");
+  surface.width = surface.height = 80;
+  const ctx = surface.getContext("2d", { willReadFrequently: true });
+  let profile = null;
+  if (ctx) {
+    ctx.drawImage(img, 0, 0, 80, 80);
+    try {
+      profile = tileProfile(ctx.getImageData(0, 0, 80, 80).data, 80);
+    } catch (error) {
+      // External textures without CORS keep the configured fallback theme.
+      if (error.name !== "SecurityError") throw error;
+    }
+  }
+  profiles.set(img, profile);
+  return profile;
+}
+
 const weights = [
   0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6,
 ];
@@ -50,9 +79,8 @@ function cube(
   ctx.rotate(r * 0.44);
   ctx.globalAlpha = alpha;
   const base =
-    img.dataset?.pmEffect === "prism"
-      ? config.theme[1 + (i % 2)]
-      : config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
+    profiles.get(img)?.palette[i] ??
+    config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
   for (let j = 0; j < 6; j++) {
     const [p, q, , s] = faces[j].map((k) => vertices[k]);
     const ux = q[0] - p[0],
@@ -81,18 +109,18 @@ function cube(
       ctx.globalAlpha = alpha * relief;
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, 1, 1);
-      ctx.globalAlpha = alpha * relief * progress * 0.78;
-      ctx.fillStyle = config.theme[progress > 0.66 ? 2 : 1];
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.globalAlpha = alpha * relief * (1 - normal) * 0.45;
-      ctx.fillStyle = "#101524";
+      ctx.globalAlpha = alpha * relief * (1 - normal) * 0.3;
+      ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, 1, 1);
     }
     const intensity = Math.min(1, Math.abs(r) * 3);
     ctx.globalAlpha =
       alpha * relief * intensity * (0.28 + light + 0.22 * Math.cos(r * 3 + j));
     const bevel = config.bevel;
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle =
+      img.dataset?.pmEffect === "prism"
+        ? config.theme[progress > 0.5 ? 2 : 1]
+        : "#fff";
     ctx.fillRect(0, 0, 1, bevel);
     ctx.fillRect(0, 0, bevel, 1);
     ctx.fillStyle = "#101524";
@@ -102,6 +130,42 @@ function cube(
   }
   ctx.restore();
 }
+// Cache one shaded pose per fragment for whole-row sweeps. The normal
+// single-icon renderer still projects every face independently.
+function sweepSheet(scene, img) {
+  const sheets = (scene.sheets ??= new WeakMap());
+  if (sheets.has(img)) return sheets.get(img);
+  const surface =
+    typeof OffscreenCanvas === "function"
+      ? new OffscreenCanvas(160, 160)
+      : document.createElement("canvas");
+  surface.width = surface.height = 160;
+  const ctx = surface.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  for (let i = 0; i < 25; i++) {
+    const angle =
+      (0.32 + random(i + 7 + (profiles.get(img)?.seed ?? 0)) * 0.82) *
+      (i % 2 ? 1 : -1);
+    cube(
+      ctx,
+      img,
+      i,
+      (i % 5) * 32 + 16,
+      Math.floor(i / 5) * 32 + 16,
+      16,
+      16,
+      angle,
+      1,
+      scene.config,
+      0.2,
+      0,
+    );
+  }
+  const sheet = surface.transferToImageBitmap?.() ?? surface;
+  sheets.set(img, sheet);
+  return sheet;
+}
+
 // Advance the 250 ms pose to 100 ms, then taper the lead to zero by 800 ms.
 // Use the original rate so returning and re-entering follow the same path.
 function contactProgress(progress, rate) {
@@ -145,6 +209,9 @@ export function render(ctx, scene) {
   const previous = (scene.trail ??= new Float32Array(50));
   const continuing = trailId >= 0 && scene.trailId === trailId;
   scene.trailId = trailId;
+  // Limit dynamic face projection when several logos are returning together.
+  const busy =
+    mode === "manual" && progress.reduce((n, value) => n + (value > 0), 0) > 3;
   for (let k = 0; k < images.length; k++) {
     const start = boxes[order[k]],
       end = boxes[next[k]];
@@ -158,7 +225,20 @@ export function render(ctx, scene) {
     // Ease fresh drags in both directions without resetting an interrupted return.
     const dragged = mode === "manual" && origin.dragRate > 0;
     const position = dragged ? contactProgress(raw, origin.dragRate) : raw;
-    const t = dragged ? position * (0.32 + 0.68 * position) : position;
+    const normal = dragged ? position * (0.32 + 0.68 * position) : position;
+    const captured =
+      dragged && origin.captured
+        ? origin.captured *
+          (1 - smooth(clamp((clock - origin.captureTime) / 155))) *
+          (1 - reverse)
+        : 0;
+    const liftRatio =
+      mode === "manual"
+        ? sweepHeight(origin, clock, config.returnMs) *
+          (1 - reverse) *
+          (1 - smooth(clamp((normal - 0.18) / 0.28)))
+        : 0;
+    const t = Math.max(normal, captured, 0.18 * liftRatio);
     const rebuild = mode === "auto" && t > 0.5;
     const img =
       rebuild && scene.incoming?.id === k ? scene.incoming.image : images[k];
@@ -182,6 +262,7 @@ export function render(ctx, scene) {
     const box = rebuild ? end : start;
     // The slot determines the available space, never the texture's aspect ratio.
     const fit = Math.min(1, box.w / home.w, box.h / home.h);
+    const pressed = boxes[scene.pressed] === box;
     const scale = fit + (1 - fit) * reverse;
     const w = home.w * scale,
       h = home.h * scale;
@@ -191,7 +272,8 @@ export function render(ctx, scene) {
       (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
     // A quick sweep can trigger a group effect before any cube has detached.
     const wave = egg.ids.has(k) ? egg.strength : 0;
-    const special = wave * smooth(clamp((t - 0.09) / 0.17));
+    const special =
+      wave * smooth(clamp((normal - 0.09) / 0.17)) * (1 - liftRatio);
     if (!special && (t === 0 || (t === 1 && rebuild))) {
       // Highlight completion without ever enlarging the assembled logo.
       const pulse = clamp(1 - (clock - origin.finished) / 377);
@@ -199,7 +281,9 @@ export function render(ctx, scene) {
         ctx.save();
         ctx.filter = "brightness(" + (1 + 0.06 * pulse) + ")";
       }
-      ctx.drawImage(img, x, y, w, h);
+      if (pressed)
+        ctx.drawImage(img, x + w * 0.04, y + h * 0.04, w * 0.92, h * 0.92);
+      else ctx.drawImage(img, x, y, w, h);
       if (pulse) ctx.restore();
       continue;
     }
@@ -211,7 +295,8 @@ export function render(ctx, scene) {
       : Math.max(special, smooth(clamp((departure * origin.energy) / 0.13)));
     if (reveal < 1) {
       ctx.save();
-      ctx.globalAlpha = 1 - reveal * reveal;
+      ctx.globalAlpha =
+        (1 - reveal * reveal) * (1 - smooth(clamp(liftRatio / 0.55)));
       const lift = (wave - special) * Math.min(h * 0.06, 4);
       // Give immediate contact feedback while the texture is still intact.
       const inset = dragged
@@ -226,8 +311,16 @@ export function render(ctx, scene) {
       );
       ctx.restore();
     }
+    const profile = profileFor(img);
+    const seed = profile?.seed ?? 0;
+    const sheet =
+      mode === "manual" &&
+      ((origin.launch != null && normal < 0.18) || (busy && k !== scene.active))
+        ? sweepSheet(scene, img)
+        : null;
     for (let i = 0; i < 25; i++) {
       const j = k * 25 + i,
+        tile = profile ? seed + i : j,
         row = Math.floor(i / 5),
         col = i % 5;
       let px = x + ((col + 0.5) * w) / 5,
@@ -235,12 +328,13 @@ export function render(ctx, scene) {
       let rotation, alpha, u;
       if (rebuild) {
         const rowStart = [7, 4, 2, 1, 0][row] / 13;
-        const stagger = effect === "steps" ? col / 4 : random(j + config.seed);
+        const stagger =
+          effect === "steps" ? col / 4 : random(tile + config.seed);
         const startTime = rowStart + stagger * 0.055;
         // Transparent corners must land with the visible part of the last row.
         const endTime = row === 0 ? 1 : startTime + 0.39;
         u = 1 - clamp(((t - 0.5) * 2 - startTime) / (endTime - startTime));
-        px += (random(j) * 2 - 1) * w * u;
+        px += (random(tile) * 2 - 1) * w * u;
         py += h * (u - 0.12 * Math.sin(u * 6) * clamp(1 - u * 3));
         if (row === 0) py -= h * 0.23 * Math.sin(Math.PI * u);
         rotation = u * 2;
@@ -254,7 +348,7 @@ export function render(ctx, scene) {
           Math.min(4, Math.floor(origin.y * 5)) === row;
         const delay = first
           ? 0
-          : (random(j + config.seed) * 0.035) / origin.energy;
+          : (random(tile + config.seed) * 0.035) / origin.energy;
         const fraction = clamp((departure - delay) / (1 - delay));
         const [f, dx, dy, r, opacity] = scatter(
           i,
@@ -262,6 +356,7 @@ export function render(ctx, scene) {
           origin.x,
           origin.y,
           origin.energy,
+          seed,
         );
         u = f;
         rotation = r;
@@ -343,6 +438,21 @@ export function render(ctx, scene) {
       }
       px += offsets[offset];
       py += offsets[offset + 1];
+      if (liftRatio > 0) {
+        const lane = box.clearance ?? y;
+        const margin = Math.min(lane / 2, Math.max(w, h) * 0.2);
+        const across = (col + 0.5 + (random(tile + 11) - 0.5) * 0.94) / 5;
+        const up = (4 - row + 0.5 + (random(tile + 17) - 0.5) * 0.95) / 5;
+        const tx = Math.max(
+          w * 0.2,
+          Math.min(width - w * 0.2, x + w * (0.5 + (across - 0.5) * 1.25)),
+        );
+        const ty = y - margin - up * (lane - 2 * margin);
+        px += (tx - px) * liftRatio;
+        py += (ty - py) * liftRatio;
+        rotation += liftRatio * (0.4 + random(tile + 3) * 1.6);
+        alpha += (1 - alpha) * liftRatio;
+      }
       if (k === trailId) {
         const lastX = previous[i * 2],
           lastY = previous[i * 2 + 1];
@@ -358,7 +468,7 @@ export function render(ctx, scene) {
         ) {
           ctx.save();
           ctx.globalAlpha = 0.16 * alpha * clamp(distance / 4);
-          ctx.strokeStyle = config.theme[3];
+          ctx.strokeStyle = profile?.palette[i] ?? config.theme[3];
           ctx.lineWidth = Math.min(3, w / 20);
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -367,6 +477,27 @@ export function render(ctx, scene) {
           ctx.stroke();
           ctx.restore();
         }
+      }
+      if (sheet) {
+        if (alpha > 0) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(px, py);
+          ctx.rotate(rotation * 0.55);
+          ctx.drawImage(
+            sheet,
+            col * 32,
+            row * 32,
+            32,
+            32,
+            -w / 5,
+            -h / 5,
+            (2 * w) / 5,
+            (2 * h) / 5,
+          );
+          ctx.restore();
+        }
+        continue;
       }
       cube(
         ctx,

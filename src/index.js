@@ -2,6 +2,8 @@
 import {
   options,
   crossedIcons,
+  isRowSweep,
+  sweepHeight,
   Motion,
   Governor,
   clamp,
@@ -28,6 +30,9 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     listen = (el, key, fn) =>
       el.addEventListener(key, fn, { signal: abort.signal });
   let stable = 0;
+  // Initial page composition can span several refreshes. Start measuring
+  // sustained playback only after the first five frames, without delaying input.
+  let startupFrames = 5;
   let frame = 0,
     last = null,
     visible = true,
@@ -96,6 +101,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         y: 0.5,
         energy: 1,
         dragRate: 0,
+        captured: 0,
+        launch: null,
+        launchFrom: 0,
+        landing: null,
         finished: -500,
       }),
     );
@@ -119,7 +128,9 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   function measure() {
     const area = root.getBoundingClientRect(),
       width = area.width,
-      rise = Math.min(92, Math.max(38, width * 0.115)),
+      rise =
+        parseFloat(getComputedStyle(root).getPropertyValue("--pm-rise")) ||
+        Math.min(92, Math.max(38, width * 0.115)),
       height = area.height + rise + 10;
     if (!width || !area.height) return;
     const ratio = Math.min(
@@ -160,7 +171,14 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         h: r.height,
       };
     });
-    Object.assign(scene, { width, height, boxes });
+    // Reserve only the empty lane between this row and the one above.
+    for (const box of boxes) {
+      let top = 0;
+      for (const other of boxes)
+        if (other.y + other.h <= box.y) top = Math.max(top, other.y + other.h);
+      box.clearance = box.y - top;
+    }
+    Object.assign(scene, { width, height, boxes, rise });
     draw();
   }
   function draw() {
@@ -222,7 +240,8 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     frame = 0;
     const ms = last === null ? 0 : now - last;
     last = now;
-    if (ms > 0) governor.sample(ms);
+    if (startupFrames > 0) startupFrames--;
+    else if (ms > 0) governor.sample(ms);
     if (governor.suspended) {
       if (!canvas.hidden || (governor.elapsed === 0 && !governor.fast && ms)) {
         canvas.hidden = true;
@@ -250,6 +269,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       return;
     }
     if (canvas.hidden) {
+      clearPress();
       reset();
       canvas.hidden = false;
       root.classList.add("pm-active");
@@ -268,7 +288,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       scene.egg.strength = rewind.egg * (1 - f);
       motion.progress.set(rewind.progress.map((v) => v * (1 - f)));
     } else if (
-      !tap &&
       !gesture?.pending &&
       (state === "playing" || (scene.mode === "manual" && manualPlay))
     ) {
@@ -290,6 +309,9 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
           if (!v && motion.rate[i] < 0) {
             motion.rate[i] = 0;
             scene.origins[i].finished = scene.clock;
+            scene.origins[i].launch = null;
+            scene.origins[i].launchFrom = 0;
+            scene.origins[i].landing = null;
           }
         });
         if (
@@ -323,14 +345,41 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       manualPlay = false;
     const running = rewind
       ? scene.reverse < 1
-      : !tap &&
-        !gesture?.pending &&
+      : !gesture?.pending &&
         (state === "playing" ||
           (manualPlay &&
             scene.mode === "manual" &&
             (motion.progress.some(Boolean) || scene.egg.level || gesture)));
     if (running || settle > 0 || gesture?.drag) wake();
     else last = null;
+  }
+  function slotAt(pt) {
+    return (
+      scene.boxes?.findIndex((box) => {
+        const b = box.hit ?? box;
+        return (
+          pt.x >= b.x && pt.x < b.x + b.w && pt.y >= b.y && pt.y < b.y + b.h
+        );
+      }) ?? -1
+    );
+  }
+  // The governor may pause the canvas. Provide direct feedback without
+  // scheduling animation frames or restarting the automatic cycle.
+  let fallbackImage = null;
+  function showFallback(e) {
+    const rect = root.getBoundingClientRect();
+    const slot = slotAt({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top + scene.rise,
+    });
+    fallbackImage?.classList.remove("pm-pressed");
+    fallbackImage = images[slot];
+    fallbackImage?.classList.add("pm-pressed");
+  }
+  function clearPress() {
+    scene.pressed = -1;
+    fallbackImage?.classList.remove("pm-pressed");
+    fallbackImage = null;
   }
   function point(e) {
     const r = canvas.getBoundingClientRect();
@@ -339,13 +388,16 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   // A short crossing may start and finish between two animation frames.
   function finishContact() {
     const id = motion.active;
-    if (id < 0 || !scene.origins[id].dragRate) return;
+    if (id < 0) return;
+    if (scene.origins[id].launch != null)
+      scene.origins[id].landing = scene.clock;
+    if (!scene.origins[id].dragRate) return;
     if (motion.progress[id] < 0.04) {
       scene.origins[id].quickPass = true;
       motion.progress[id] = 0.04;
     }
   }
-  function drag(pt, speed) {
+  function drag(pt, speed, time) {
     scene.pointer = pt;
     manualPlay = true;
     if (scene.mode === "auto") {
@@ -367,10 +419,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       scene.incoming = null;
       scene.mode = "manual";
     }
-    const slot = scene.boxes.findIndex((box) => {
-      const b = box.hit ?? box;
-      return pt.x >= b.x && pt.x < b.x + b.w && pt.y >= b.y && pt.y < b.y + b.h;
-    });
+    const slot = slotAt(pt);
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
     finishContact();
@@ -388,6 +437,33 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         dragRate: motion.rate[id],
         finished: -500,
       };
+    const selected = scene.origins[id];
+    if (selected.landing != null) {
+      selected.launchFrom = sweepHeight(selected, scene.clock, config.returnMs);
+      selected.launch = scene.clock;
+      selected.landing = null;
+    }
+    const current = { id, time, x: b.x + b.w / 2, y: b.y + b.h / 2, h: b.h };
+    const previous = gesture.lastContact;
+    if (isRowSweep(previous, current)) {
+      for (const index of [previous.id, id]) {
+        const origin = scene.origins[index];
+        if (origin.launch == null) {
+          // Capture automatic fragments where they are, then bring them
+          // back over their slot instead of leaving them at the common target.
+          if (!origin.dragRate) {
+            origin.captured = motion.progress[index];
+            origin.captureTime = scene.clock;
+            origin.dragRate = 0.8 / config.durationMs;
+            motion.progress[index] = 0.04;
+            if (index !== id) motion.rate[index] = -0.04 / config.returnMs;
+          }
+          origin.launch = scene.clock;
+          origin.landing = index === id ? null : scene.clock;
+        }
+      }
+    }
+    gesture.lastContact = current;
     hits.set(id, scene.clock);
     const n = level(hits, scene.clock);
     if (n > scene.egg.level && scene.clock >= cooldown)
@@ -403,6 +479,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     clearTimeout(tap);
     clearTimeout(hold);
     tap = null;
+    clearPress();
     gesture = null;
     scene.pointer = null;
     finishContact();
@@ -414,12 +491,18 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     wake();
   }
   listen(root, "pointerdown", (e) => {
-    if (gesture || e.button !== 0 || !e.isPrimary || governor.suspended) return;
+    if (gesture || e.button !== 0 || !e.isPrimary) return;
+    if (governor.suspended) {
+      root.setPointerCapture(e.pointerId);
+      showFallback(e);
+      return;
+    }
     const second = !!tap;
     clearTimeout(tap);
     tap = null;
     if (!second) beforeTap = state;
     const pt = point(e);
+    scene.pressed = slotAt(pt);
     gesture = {
       id: e.pointerId,
       second,
@@ -432,6 +515,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     };
     root.setPointerCapture(e.pointerId);
     hold = setTimeout(() => {
+      clearPress();
       gesture.pending = false;
       gesture.long = true;
       reverse();
@@ -439,8 +523,12 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     wake();
   });
   listen(root, "pointermove", (e) => {
+    if (governor.suspended && e.isPrimary && e.buttons & 1) {
+      showFallback(e);
+      return;
+    }
     const g = gesture;
-    if (!g || e.pointerId !== g.id || g.long) return;
+    if (!g || e.pointerId !== g.id) return;
     const pt = point(e),
       dx = pt.x - g.pt.x,
       dy = pt.y - g.pt.y;
@@ -457,10 +545,15 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         cancel();
         return;
       }
+      if (g.long) {
+        release();
+        g.long = false;
+      }
+      clearPress();
       g.pending = false;
       g.drag = true;
       hits.clear();
-      drag(g.first, 300);
+      drag(g.first, 300, g.start);
     }
     const angle = Math.atan2(dy, dx);
     if (g.angle !== undefined && dx * dx + dy * dy > 4)
@@ -476,14 +569,15 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     // Follow the actual segment even when the browser coalesces pointer events.
     if (distance > 12) {
       for (const point of crossedIcons(scene.boxes, g.pt, pt))
-        drag(point, speed);
+        drag(point, speed, g.time + point.t * (e.timeStamp - g.time));
     }
-    drag(pt, speed);
+    drag(pt, speed, e.timeStamp);
     g.pt = pt;
     g.time = e.timeStamp;
     wake();
   });
   listen(root, "pointerup", (e) => {
+    if (e.isPrimary) clearPress();
     const g = gesture;
     if (!g || g.id !== e.pointerId) return;
     clearTimeout(hold);
@@ -494,16 +588,25 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     }
     if (g.second) {
       beforeTap === "playing" ? pause() : play();
-    } else tap = setTimeout(stop, config.doubleMs);
+    } else {
+      stop();
+      // Only recognition of a possible second tap needs a timer.
+      tap = setTimeout(() => {
+        tap = null;
+      }, config.doubleMs);
+    }
     wake();
   });
   listen(root, "pointercancel", (e) => {
+    if (e.isPrimary) clearPress();
     if (gesture?.id === e.pointerId) cancel();
   });
   listen(root, "lostpointercapture", (e) => {
+    if (e.isPrimary) clearPress();
     if (gesture?.id === e.pointerId) cancel();
   });
   listen(window, "blur", () => {
+    clearPress();
     if (gesture) cancel();
   });
   listen(root, "dragstart", (e) => e.preventDefault());
@@ -538,6 +641,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     release,
     getState: () => state,
     destroy() {
+      clearPress();
       abort.abort();
       cancelAnimationFrame(frame);
       clearTimeout(probe);

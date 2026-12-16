@@ -67,6 +67,28 @@ export function options(input = {}) {
     throw new RangeError("thresholds");
   return Object.freeze(result);
 }
+// Require two different icons on one row, in either direction.
+export function isRowSweep(previous, current) {
+  return (
+    previous &&
+    previous.id !== current.id &&
+    Math.abs(previous.y - current.y) < Math.min(previous.h, current.h) / 2 &&
+    Math.abs(current.x - previous.x) >=
+      0.42 * Math.max(1, current.time - previous.time)
+  );
+}
+
+export function sweepHeight(origin, clock, returnMs) {
+  if (origin.launch == null) return 0;
+  const rise = smooth(clamp((clock - origin.launch) / 155));
+  const fall =
+    origin.landing == null
+      ? 0
+      : smooth(clamp((clock - origin.landing) / returnMs));
+  const from = origin.launchFrom ?? 0;
+  return (from + (1 - from) * rise) * (1 - fall);
+}
+
 // Clip a pointer segment to the interior of each skipped target, in travel order.
 export function crossedIcons(boxes, from, to) {
   const crossings = [];
@@ -151,20 +173,64 @@ export class Governor {
     this.elapsed = this.frames = 0;
   }
 }
+// Sample a square RGBA raster in row-major order. Select an actual source
+// colour from the strongest alpha-weighted cluster, never a blended grey.
+export function tileProfile(pixels, size) {
+  const colors = Array(25).fill(null);
+  let seed = 2166136261;
+  for (let tile = 0; tile < 25; tile++) {
+    const bins = new Map();
+    const length = size / 5;
+    const start = ((tile % 5) + Math.floor(tile / 5) * size) * length;
+    let best = 0;
+    for (let y = 0; y < length; y++)
+      for (let x = 0; x < length; x++) {
+        const n = (start + y * size + x) * 4;
+        const a = pixels[n + 3];
+        if (!a) continue;
+        const rgb = (pixels[n] << 16) | (pixels[n + 1] << 8) | pixels[n + 2];
+        const key = rgb & 0xf0f0f0;
+        const weight = (bins.get(key) ?? 0) + a;
+        bins.set(key, weight);
+        if (weight > best) {
+          best = weight;
+          colors[tile] = rgb;
+        }
+      }
+    seed = Math.imul(seed ^ (colors[tile] ?? -1) ^ best, 16777619) >>> 0;
+  }
+  const visible = colors
+    .map((color, i) => (color === null ? -1 : i))
+    .filter((i) => i >= 0);
+  if (!visible.length) return null;
+  const palette = colors.map((color, i) => {
+    if (color === null) {
+      const distance = (j) =>
+        ((i % 5) - (j % 5)) ** 2 + (Math.floor(i / 5) - Math.floor(j / 5)) ** 2;
+      const nearest = visible.reduce((a, b) =>
+        distance(a) <= distance(b) ? a : b,
+      );
+      color = colors[nearest];
+    }
+    return "#" + color.toString(16).padStart(6, "0");
+  });
+  return { palette, seed: seed % 1000003 };
+}
+
 // Normalized offset, rotation and opacity. Same inputs in either direction.
-export function scatter(i, t, x, y, energy) {
+export function scatter(i, t, x, y, energy, seed = 0) {
   const distance = Math.hypot(
     ((i % 5) + 0.5) / 5 - x,
     (Math.floor(i / 5) + 0.5) / 5 - y,
   );
   const u = clamp((t - (distance * 0.095) / energy) * 1.18);
-  const a = golden * i + u * 5.2,
+  const a = golden * i + u * 5.2 + (seed ? random(seed) * 2 * Math.PI : 0),
     radius = Math.sin(Math.PI * u) * (1 - u * 0.73) * energy;
   return [
     smooth(u),
     Math.cos(a) * radius,
     Math.sin(a) * radius,
-    u * 4 * (0.5 + random(i)),
+    u * 4 * (0.5 + random(i + seed)),
     clamp((1 - u) * 3.5),
   ];
 }

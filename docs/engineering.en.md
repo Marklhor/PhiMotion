@@ -1,28 +1,31 @@
 # PhiMotion 0.1 · Engineering and acceptance record
+
+[Requirements, design and FMEA tracking](requirements.en.md) · [ADR / SEC / INV / NFR-DOC](PhiMotion-registre.md)
+
 [Français](engineering.fr.md) · [Home](../README.md)
 
 ## Scope
-Visitors can read skills before discovering that they can disperse and reassemble their fragments. The Site PN scene has 16 icons. The engine is independent of Vue and of the specific skills. The following contract includes targets still under evaluation.
+Visitors can read skills before discovering that they can disperse and reassemble their fragments. Site PN splits 20 icons between one row and a reserve. The engine is independent of Vue and of the specific skills. The following contract includes targets still under evaluation.
 
 ## Functional decisions A to Y
 |Ref.|Business rule or acceptance criterion|
 |---|---|
-|A2, B1|Freeze on contact. After 250 ms without a second tap, restore and stay stopped.|
-|C1, D1|Hold for 500 ms to reverse over 3 s. Release resumes prior playback. Remain at zero while held.|
-|E1, F1|Leaving a slot, crossing a gap or lifting the finger starts a 5 s return.|
+|A2, B1|A tap animates or reverses one icon after 250 ms. Tapping the cloud sends a wave. See the [gesture guide](icon-pool.md#gestures-and-free-play).|
+|C1, D1|Hold for 500 ms to reverse over 3 s. Release honours the latest playback command. Remain at zero while held.|
+|E1, F1|After a swipe, brake for up to 550 ms and return according to the extent of the burst.|
 |G1|Re-entering A during its return reverses direction at the current progress.|
-|H3|Other icons return during individual play. The handover during automatic reassembly still needs smoothing.|
+|H3|Other icons return during individual play. The 240 ms handover starts from the visible pose during automatic reassembly.|
 |I1, J1|Double tap toggles pause. Only the first pointer controls play.|
-|K3, T2|10 px tolerance and 180 ms target delay. Browsers can claim scrolling at contact. Arm free movement with the cube button before dragging. Otherwise vertical scrolling takes priority.|
+|K3, T2|The site uses 4 px tolerance (default 10 px) and prioritises vertical scrolling for the first 180 ms. Browsers can claim scrolling at contact. Arm free movement with the cube button before dragging. Otherwise vertical scrolling takes priority.|
 |L2, M3|A held icon evaporates into a faint vortex. Its slot remains interactive.|
 |N3, P3|Sculpt suspended fragments and influence the upper area during capture.|
-|O1|Each return takes 5 s regardless of remaining distance.|
-|Q3, Y3|Resume after 21 s of inactivity only when playback is allowed. Vue retains intent during internal navigation, never coordinates.|
+|O1|Revision E. Individual returns take 750 to 5,000 ms with continued ring rotation and in-place re-entry.|
+|Q3, Y3|Resume 377 ms after the final return only when playback is allowed. Vue retains intent during internal navigation, never coordinates.|
 |S2|Reverse the current cycle and restore original slots. The prototype interpolates slots with bounded history.|
 |U1|Keyboard-accessible playback button while the engine is active.|
-|V2|Three and five distinct icons trigger waves. Eight within 5 s unlock a spiral. Thirteen within 8 s trigger the constellation. Cooldown lasts 21 s after a special level.|
-|W1|Reverse from pause returns to pause on release.|
-|X1|No links in the play area. Remove GitHub and retain LinkedIn as a separate control.|
+|V2|Three and five distinct icons trigger waves. In free play, eight passes within 5 s unlock a spiral. Thirteen within 8 s trigger the constellation. Cooldown lasts 21 s after a special level.|
+|W1|Reverse from pause returns to pause unless explicitly overridden.|
+|X1|No links in the play area. GitHub and LinkedIn icons have no links.|
 
 ## Domain and architecture
 Active time excludes pauses. A slot is a position. An icon retains its identity when it moves between slots. A fragment samples its texture. Permuting indices preserves occupied slots per row.
@@ -37,14 +40,14 @@ Active time excludes pauses. A slot is a position. An icon retains its identity 
 Divergence is π(3 − √5) radians. Interpolation uses 3t² − 2t³. Radius decreases during ascent. Slots are measured after decoding. Rows rebuild bottom-up with cumulative offsets 0, 1, 2, 4 and 7 divided by 13. Seeded offsets vary the fragments. Color weights are 8, 5, 5, 3, 2, 1 and 1. Faces use orthographic projection and winding-based culling. Highlights and bevels are simulated. Perspective, satin lighting and refined transitions remain visual targets.
 
 ## API and settings
-Call `createPhiMotion(root, settings, onState)` with 1–64 decoded local images. Position the container and make the surface transparent to pointer events. Retain the images in the accessibility tree. Available methods are `play()`, `pause()`, `stop()`, `reverse()`, `release()`, `getState()` and `destroy()`. The callback receives intent and a technical suspension flag. Destroy on unmount. MarklhorTheme and MarklhorPreset are immutable exports. Pass overrides per instance. Live editing and import/export are pending.
+Call `createPhiMotion(root, settings, onState)` with 1–64 decoded local images. Position the container and make the surface transparent to pointer events. Retain the images in the accessibility tree. Available methods are `play()`, `pause()`, `stop()`, `reverse()`, `release()`, `getState()`, `getDisplayOrder()`, `getPerformance()`, `setInteractive(boolean)`, `isInteractive()`, `setFreePlay(boolean)` and `destroy()`. The callback receives intent and a technical suspension flag. Destroy on unmount. MarklhorTheme and MarklhorPreset are immutable exports. Pass overrides per instance. getDisplayOrder() returns a copy of the src attributes in display order. Only setInteractive and setFreePlay switch modes live. Other settings require a new instance. Settings and performance accept plain objects from the same JavaScript realm or null-prototype records. The callback must be a function. Invalid keys or record types raise TypeError and invalid numeric bounds raise RangeError. Decode visible images and check Canvas support before mounting. The optional reserve is bounded by the host. The host applies reduced-motion preferences and keeps images visible in pm-lost mode.
 
 ## FMEA and privacy
 |Failure|Effect|Control and expected evidence|
 |---|---|---|
 |Decode failure|Unreadable content|Retain native images until initialization. Test missing images.|
 |Two contacts|Multiple targets|Check active pointer and test loss of capture on device.|
-|Unstable cadence|Repeated restarts|Suspend below 50 FPS for 2 s or below 30 for 500 ms. Retry after 5, 8, 13, 21, 34 and 55 s. Require 55 FPS for 5 s before resuming.|
+|Unstable cadence|Interrupted input|Five detail levels keep gestures available. See [frame timing](icon-pool.md).|
 |Repeated navigation|Resource leak|Cancel timers, frames, observers and events. Profile memory after 100 transitions.|
 |Invalid settings|Inconsistent calculations|Check bounds and colors. Reject unknown keys before allocating surfaces.|
 
@@ -60,22 +63,4 @@ Course materials on aggregates, ubiquitous language, ports, test-first developme
 
 ## MarklhorPreset
 
-|Option|Default / Défaut|Min|Max|
-|---|---:|---:|---:|
-|durationMs|2584|50|120000|
-|returnMs|5000|50|120000|
-|reverseMs|3000|50|120000|
-|idleMs|21000|50|120000|
-|holdMs|500|50|120000|
-|doubleMs|250|50|120000|
-|dragMs|180|50|120000|
-|tolerancePx|10|1|50|
-|targetX|6/7|0|1|
-|targetY|0.08|0|1|
-|spread|1|.1|2|
-|bevel|0.08|0|.2|
-|seed|42|0|1000000|
-|suspendFps|50|31|59|
-|resumeFps|55|32|60|
-
-`dragMs < holdMs` · `suspendFps < resumeFps` · `theme = [#e98232, #8dbcf4, #b19be8, #ffab65, #afca91, #e5e8ef, #1c2029]`
+[MarklhorPreset & PerformanceDefaults](../src/domain.js) · [Requirements, design and FMEA tracking](requirements.en.md)

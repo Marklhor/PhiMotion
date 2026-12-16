@@ -1,28 +1,31 @@
 # PhiMotion 0.1 · Dossier de conception et de recette
+
+[CdCF, CdCT et suivi AMDEC](requirements.fr.md) · [ADR / SEC / INV / NFR-DOC](PhiMotion-registre.md)
+
 [English](engineering.en.md) · [Accueil](../README.fr.md)
 
 ## Objet et périmètre
-Un visiteur doit pouvoir lire les compétences sans jouer, puis découvrir qu'il peut disperser et recomposer leurs fragments avec le doigt. La première scène utilise les 16 icônes de Site PN. Le moteur ne connaît ni Vue ni ces compétences. Les définitions qui suivent distinguent le contrat cible de la preuve acquise dans le prototype.
+Un visiteur doit pouvoir lire les compétences sans jouer, puis découvrir qu'il peut disperser et recomposer leurs fragments avec le doigt. Site PN répartit 20 icônes entre une rangée et une réserve. Le moteur ne connaît ni Vue ni ces compétences. Les définitions qui suivent distinguent le contrat cible de la preuve acquise dans le prototype.
 
 ## Décisions fonctionnelles A à Y
 |Réf.|Règle de gestion ou critère de recette|
 |---|---|
-|A2, B1|Le contact fige. Après 250 ms sans deuxième appui, restaurer et rester arrêté.|
-|C1, D1|Maintien de 500 ms. Inverser sur 3 s, repartir au relâchement si la lecture était active. Maintenir à zéro en fin de retour.|
-|E1, F1|Au départ de la case, même dans le vide ou au lever du doigt, revenir en 5 s.|
+|A2, B1|Le clic court anime ou inverse une icône après 250 ms. Sur le nuage, il produit une onde. Voir [le guide des gestes](icon-pool.md).|
+|C1, D1|Maintien de 500 ms. Inverser sur 3 s, respecter la dernière intention au relâchement. Maintenir à zéro en fin de retour.|
+|E1, F1|Après le balayage, freiner en 550 ms maximum puis revenir selon le degré de décomposition.|
 |G1|Revenir sur A pendant son retour inverse le sens à progression inchangée.|
-|H3|Depuis la lecture collective, les autres icônes retournent pendant le jeu individuel. La transition en plein réassemblage reste à lisser.|
+|H3|Depuis la lecture collective, les autres icônes retournent pendant le jeu individuel. Le raccord de 240 ms conserve la pose de la cible pendant la reconstruction.|
 |I1, J1|Double appui pour suspendre ou reprendre. Seul le premier pointeur pilote le jeu.|
-|K3, T2|Tolérance 10 px, délai cible 180 ms. Le navigateur peut réserver le défilement dès le contact. Le bouton cube arme le glissement libre avant le geste. Désactivé, le défilement vertical est prioritaire.|
+|K3, T2|Tolérance de 4 px sur le site et de 10 px par défaut. Le défilement vertical est prioritaire pendant les 180 premières ms. Le navigateur peut réserver le défilement dès le contact. Le bouton cube arme le glissement libre avant le geste. Désactivé, le défilement vertical est prioritaire.|
 |L2, M3|L'icône tenue disparaît et laisse un petit tourbillon. La case reste sensible.|
 |N3, P3|Sculpture des fragments figés, influence du geste dans la zone haute pendant la capture.|
-|O1|Durée de retour fixe de 5 s quelle que soit la distance.|
-|Q3, Y3|Reprendre après 21 s sans interaction uniquement si la lecture est autorisée. Vue conserve l'intention pendant la navigation interne, jamais les coordonnées.|
+|O1|Révision E. Retour individuel de 750 à 5 000 ms, rotation continue dans l’anneau et reprise sur place.|
+|Q3, Y3|Reprendre 377 ms après le dernier retour uniquement si la lecture est autorisée. Vue conserve l'intention pendant la navigation interne, jamais les coordonnées.|
 |S2|Inverser le cycle et retrouver les cases d'origine. Le prototype interpole les cases, sans historique illimité.|
 |U1|Bouton permanent de lecture et pause disponible au clavier lorsque le moteur est actif.|
-|V2|Trois et cinq passages distincts produisent une onde et une vague. Huit en moins de 5 s ouvrent la spirale. Treize en moins de 8 s donnent la constellation. Délai de 21 s après le niveau exceptionnel.|
-|W1|Après une marche arrière commencée en pause, conserver la pause.|
-|X1|Aucun lien dans la zone de jeu. GitHub supprimé, LinkedIn conservé en commande distincte.|
+|V2|Trois et cinq passages distincts produisent une onde et une vague. En jeu libre, huit passages en moins de 5 s ouvrent la spirale. Treize en moins de 8 s donnent la constellation. Délai de 21 s après le niveau exceptionnel.|
+|W1|Après une marche arrière commencée en pause, conserver la pause sauf commande explicite ultérieure.|
+|X1|Aucun lien dans la zone de jeu. GitHub et LinkedIn sont des icônes sans lien.|
 
 ## Modèle de domaine et choix d'architecture
 Le temps actif exclut les pauses. Une case est une position géométrique. Une icône conserve son identité lorsqu'elle change de case. Un fragment est un échantillon de texture. Cette distinction permet de permuter des identifiants en conservant le nombre de cases occupées par ligne.
@@ -37,14 +40,14 @@ Le temps actif exclut les pauses. Une case est une position géométrique. Une i
 La divergence vaut π(3 − √5) radians. Le déplacement interpolé utilise 3t² − 2t³. Le rayon du tourbillon se resserre pendant la montée. Les centres des cases sont mesurés après décodage. La reconstruction part du bas et les débuts de ligne suivent les cumuls 0, 1, 2, 4, 7 divisés par 13. Les fragments se décalent selon une graine reproductible. Les dominantes sont réparties en 8, 5, 5, 3, 2, 1, 1. Les faces sont projetées orthographiquement, les faces cachées écartées par orientation. Biseaux et reflets sont simulés. Le rendu cible inclut une perspective, un éclairage satiné et une modulation plus fine des phases.
 
 ## API et paramètres
-Appeler `createPhiMotion(root, settings, onState)` avec 1 à 64 images locales décodées. Le conteneur positionné reçoit une surface sans capture du pointeur. Garder les images dans l'arbre d'accessibilité. Méthodes disponibles : `play()`, `pause()`, `stop()`, `reverse()`, `release()`, `getState()`, `destroy()`. Le rappel reçoit l'intention et le drapeau de suspension technique. Détruire l'instance au démontage. Les exports MarklhorTheme et MarklhorPreset sont immuables. Fournir des surcharges par instance. Les réglages dynamiques et l'import/export ne sont pas livrés.
+Appeler `createPhiMotion(root, settings, onState)` avec 1 à 64 images locales décodées. Le conteneur positionné reçoit une surface sans capture du pointeur. Garder les images dans l'arbre d'accessibilité. Méthodes disponibles : `play()`, `pause()`, `stop()`, `reverse()`, `release()`, `getState()`, `getDisplayOrder()`, `getPerformance()`, `setInteractive(boolean)`, `isInteractive()`, `setFreePlay(boolean)`, `destroy()`. Le rappel reçoit l'intention et le drapeau de suspension technique. Détruire l'instance au démontage. Les exports MarklhorTheme et MarklhorPreset sont immuables. Fournir des surcharges par instance. getDisplayOrder() renvoie une copie des attributs src dans l’ordre visible. Seuls setInteractive et setFreePlay changent les modes à chaud. Une autre configuration demande une nouvelle instance. Les réglages et performance acceptent un objet simple du même environnement JavaScript ou sans prototype. Le rappel doit être une fonction. Un type ou une clé incorrects provoquent une TypeError, une limite numérique invalide une RangeError. Les images visibles doivent être décodées et Canvas disponible avant le montage. La réserve est facultative et l’hôte en borne la taille. L’hôte applique les préférences de réduction du mouvement et laisse les images visibles en mode pm-lost.
 
 ## AMDEC et confidentialité
 |Défaillance|Effet|Mesure et preuve attendue|
 |---|---|---|
 |Décodage impossible|Contenu illisible|Conserver les images natives avant initialisation. Tester une image absente.|
 |Deux contacts|Deux cibles|Contrôler le pointeur actif. Vérifier la perte de capture sur appareil.|
-|Cadence instable|Reprises répétées|Suspendre sous 50 FPS pendant 2 s ou sous 30 pendant 500 ms. Essais après 5, 8, 13, 21, 34, 55 s. Mesurer 55 FPS pendant 5 s avant reprise.|
+|Cadence instable|Interruption du jeu|Détail adaptatif sur cinq niveaux. Les gestes restent disponibles. Voir [le réglage de la fluidité](icon-pool.md).|
 |Navigation répétée|Fuite de ressources|Annuler les temporisateurs et la boucle, désabonner les observateurs et événements. Mesurer la mémoire après 100 passages.|
 |Configuration erronée|Calcul incohérent|Contrôler bornes et couleurs, refuser les options inconnues avant création de surface.|
 
@@ -60,22 +63,4 @@ Cours de conception logicielle sur les agrégats, le langage omniprésent, les p
 
 ## MarklhorPreset
 
-|Option|Default / Défaut|Min|Max|
-|---|---:|---:|---:|
-|durationMs|2584|50|120000|
-|returnMs|5000|50|120000|
-|reverseMs|3000|50|120000|
-|idleMs|21000|50|120000|
-|holdMs|500|50|120000|
-|doubleMs|250|50|120000|
-|dragMs|180|50|120000|
-|tolerancePx|10|1|50|
-|targetX|6/7|0|1|
-|targetY|0.08|0|1|
-|spread|1|.1|2|
-|bevel|0.08|0|.2|
-|seed|42|0|1000000|
-|suspendFps|50|31|59|
-|resumeFps|55|32|60|
-
-`dragMs < holdMs` · `suspendFps < resumeFps` · `theme = [#e98232, #8dbcf4, #b19be8, #ffab65, #afca91, #e5e8ef, #1c2029]`
+[MarklhorPreset & PerformanceDefaults](../src/domain.js) · [CdCF, CdCT et suivi AMDEC](requirements.fr.md)

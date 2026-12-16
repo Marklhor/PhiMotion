@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  sweepHeight,
+  cycleProgress,
+  dragProgress,
+  streamRanks,
+  flightDistance,
+  explosion,
+  streamPhase,
+  fragmentPhase,
+  sweepProgress,
   tileProfile,
   golden,
   random,
@@ -20,6 +27,7 @@ function profileFor(img) {
     ctx.drawImage(img, 0, 0, 80, 80);
     try {
       profile = tileProfile(ctx.getImageData(0, 0, 80, 80).data, 80);
+      if (profile) profile.raster = surface;
     } catch (error) {
       // External textures without CORS keep the configured fallback theme.
       if (error.name !== "SecurityError") throw error;
@@ -166,21 +174,53 @@ function sweepSheet(scene, img) {
   return sheet;
 }
 
-// Advance the 250 ms pose to 100 ms, then taper the lead to zero by 800 ms.
-// Use the original rate so returning and re-entering follow the same path.
-function contactProgress(progress, rate) {
-  const end = Math.min(1, 800 * rate);
-  if (progress >= end) return progress;
-  const time = progress / end;
-  const lead =
-    time < 0.125 ? 1 - (1 - 8 * time) ** 2 : 1 - smooth((time - 0.125) / 0.875);
-  return progress + end * (150 / 800) * lead;
+// Crop only the tiles that have landed. Shared device-pixel edges prevent
+// translucent seams, and source coordinates preserve the full logo's scale.
+function drawLanded(ctx, img, mask, x, y, w, h, ratio) {
+  const edge = (start, size, i) =>
+    i === 0
+      ? start
+      : i === 5
+        ? start + size
+        : Math.round((start + (size * i) / 5) * ratio) / ratio;
+  const sx = (img.naturalWidth ?? img.width) / w,
+    sy = (img.naturalHeight ?? img.height) / h;
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-over";
+  for (let row = 0; row < 5; row++) {
+    const top = edge(y, h, row),
+      bottom = edge(y, h, row + 1);
+    for (let col = 0; col < 5;) {
+      if (!(mask & (1 << (row * 5 + col)))) {
+        col++;
+        continue;
+      }
+      const left = edge(x, w, col);
+      do {
+        col++;
+      } while (col < 5 && mask & (1 << (row * 5 + col)));
+      const right = edge(x, w, col);
+      ctx.drawImage(
+        img,
+        (left - x) * sx,
+        (top - y) * sy,
+        (right - left) * sx,
+        (bottom - top) * sy,
+        left,
+        top,
+        right - left,
+        bottom - top,
+      );
+    }
+  }
+  ctx.restore();
 }
 
 export function render(ctx, scene) {
   const {
     width,
     height,
+    detail = 0,
     boxes,
     images,
     config,
@@ -190,9 +230,6 @@ export function render(ctx, scene) {
     mode,
     progress,
     pointer,
-    origins,
-    egg,
-    clock,
     reverse,
     offsets,
   } = scene;
@@ -202,46 +239,60 @@ export function render(ctx, scene) {
   ctx.resetTransform();
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.restore();
+  const cloud = scene.cloud;
+  cloud?.centers.fill(NaN);
+  const brush = scene.brush;
+  const vx = brush ? brush.x - brush.startX : 0;
+  const vy = brush ? brush.y - brush.startY : 0;
+  const length2 = vx * vx + vy * vy;
   const targetX = width * config.targetX,
     targetY = height * config.targetY + 8;
   // Only the icon currently under the pointer can leave motion streaks.
-  const trailId = mode === "manual" && pointer && !reverse ? scene.active : -1;
+  const trailId =
+    mode === "manual" && pointer && !reverse && detail < 2 ? scene.active : -1;
   const previous = (scene.trail ??= new Float32Array(50));
   const continuing = trailId >= 0 && scene.trailId === trailId;
   scene.trailId = trailId;
   // Limit dynamic face projection when several logos are returning together.
-  const busy =
+  const groupBusy =
     mode === "manual" && progress.reduce((n, value) => n + (value > 0), 0) > 3;
   for (let k = 0; k < images.length; k++) {
-    const start = boxes[order[k]],
+    const frozen = scene.base && !scene.base.touched.has(k);
+    const layout = frozen ? scene.base.order : order;
+    const start = boxes[layout[k]],
       end = boxes[next[k]];
-    const origin = origins[k];
+    const pose = frozen ? scene.base : scene;
+    const { mode, egg, clock, reverse, active } = pose;
+    const busy = frozen ? pose.busy : groupBusy;
+    const origin = pose.origins[k];
     const raw =
       mode === "auto"
-        ? order[k] === next[k]
+        ? layout[k] === next[k]
           ? 0
-          : clamp((phase - 0.05 * (k % 3)) * 1.12)
-        : progress[k];
+          : cycleProgress(phase, k)
+        : pose.progress[k];
     // Ease fresh drags in both directions without resetting an interrupted return.
     const dragged = mode === "manual" && origin.dragRate > 0;
-    const position = dragged ? contactProgress(raw, origin.dragRate) : raw;
-    const normal = dragged ? position * (0.32 + 0.68 * position) : position;
-    const captured =
-      dragged && origin.captured
-        ? origin.captured *
-          (1 - smooth(clamp((clock - origin.captureTime) / 155))) *
+    const initial = !dragged
+      ? raw
+      : origin.launch != null
+        ? sweepProgress(origin, clock, config.returnMs, config.coastMs) *
           (1 - reverse)
-        : 0;
-    const liftRatio =
-      mode === "manual"
-        ? sweepHeight(origin, clock, config.returnMs) *
-          (1 - reverse) *
-          (1 - smooth(clamp((normal - 0.18) / 0.28)))
-        : 0;
-    const t = Math.max(normal, captured, 0.18 * liftRatio);
+        : dragProgress(origin, raw);
+    // Finish incoming textures in their destination slots, rewind departures.
+    const settling = frozen && pose.returnStart != null;
+    const homeward = settling
+      ? smooth(clamp((scene.clock - pose.returnStart) / config.returnMs))
+      : 0;
+    const goal = mode === "auto" && initial > 0.5 ? 1 : 0;
+    const t = initial + (goal - initial) * homeward;
     const rebuild = mode === "auto" && t > 0.5;
     const img =
-      rebuild && scene.incoming?.id === k ? scene.incoming.image : images[k];
+      (rebuild || (!frozen && scene.base?.mode === "auto" && order === next)) &&
+      scene.incoming?.id === k
+        ? scene.incoming.image
+        : images[k];
+    cloud?.bindTexture(k, img);
     const effect = img.dataset?.pmEffect;
     const slot = boxes[k];
     let home = slot;
@@ -271,53 +322,48 @@ export function render(ctx, scene) {
     const y =
       (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
     // A quick sweep can trigger a group effect before any cube has detached.
-    const wave = egg.ids.has(k) ? egg.strength : 0;
-    const special =
-      wave * smooth(clamp((normal - 0.09) / 0.17)) * (1 - liftRatio);
-    if (!special && (t === 0 || (t === 1 && rebuild))) {
+    const wave = egg.ids.has(k) ? egg.strength * (1 - homeward) : 0;
+    const special = wave * smooth(clamp((t - 0.09) / 0.17));
+    if (mode === "auto" && (t === 0 || t === 1)) origin.tiles = null;
+    if (!special && (t <= 1e-12 || (t === 1 && rebuild))) {
+      offsets?.fill(0, k * 50, (k + 1) * 50);
       // Highlight completion without ever enlarging the assembled logo.
-      const pulse = clamp(1 - (clock - origin.finished) / 377);
-      if (pulse) {
+      const pulse = detail < 2 ? clamp(1 - (clock - origin.finished) / 377) : 0;
+      if (pressed || pulse) {
         ctx.save();
-        ctx.filter = "brightness(" + (1 + 0.06 * pulse) + ")";
+        ctx.filter = "brightness(" + (pressed ? 1.1 : 1 + 0.06 * pulse) + ")";
       }
-      if (pressed)
-        ctx.drawImage(img, x + w * 0.04, y + h * 0.04, w * 0.92, h * 0.92);
-      else ctx.drawImage(img, x, y, w, h);
-      if (pulse) ctx.restore();
+      ctx.drawImage(img, x, y, w, h);
+      if (pressed || pulse) ctx.restore();
       continue;
     }
-    // Keep a continuous texture until the fragments have room to separate.
-    // Derive the blend from progress so reversing retraces the same transition.
+    // Each source cell is drawn exactly once, in place or on its cube.
+    let landed = 0;
     const departure = mode === "auto" ? t * 2 : t;
-    const reveal = rebuild
-      ? 1
-      : Math.max(special, smooth(clamp((departure * origin.energy) / 0.13)));
-    if (reveal < 1) {
-      ctx.save();
-      ctx.globalAlpha =
-        (1 - reveal * reveal) * (1 - smooth(clamp(liftRatio / 0.55)));
-      const lift = (wave - special) * Math.min(h * 0.06, 4);
-      // Give immediate contact feedback while the texture is still intact.
-      const inset = dragged
-        ? 0.018 * smooth(clamp(position / 0.05)) * (1 - reveal)
-        : 0;
-      ctx.drawImage(
-        img,
-        x + w * inset,
-        y - lift + h * inset,
-        w * (1 - 2 * inset),
-        h * (1 - 2 * inset),
-      );
-      ctx.restore();
-    }
     const profile = profileFor(img);
     const seed = profile?.seed ?? 0;
-    const sheet =
-      mode === "manual" &&
-      ((origin.launch != null && normal < 0.18) || (busy && k !== scene.active))
-        ? sweepSheet(scene, img)
+    const streams =
+      config.gravityEnabled &&
+      config.gravityStrength > 0 &&
+      !rebuild &&
+      (dragged || mode === "auto" || origin.ranks)
+        ? (origin.ranks ??= streamRanks(origin, profile?.visible, seed))
         : null;
+    // Keep detail on the touched icon longer than on returning neighbours.
+    const focused =
+      mode === "manual" &&
+      k === active &&
+      config.performance.prioritizeInteraction;
+    const lod = focused ? Math.max(0, detail - 1) : detail;
+    const cached =
+      !rebuild &&
+      !(streams && !busy && initial < 0.1) &&
+      (lod >= 2 ||
+        (lod === 1 && (mode === "manual" || k % 2 === 0)) ||
+        (mode === "manual" &&
+          ((origin.launch != null && initial < 0.18) ||
+            (busy && k !== active))));
+    const sheet = cached && lod < 4 ? sweepSheet(scene, img) : null;
     for (let i = 0; i < 25; i++) {
       const j = k * 25 + i,
         tile = profile ? seed + i : j,
@@ -325,7 +371,10 @@ export function render(ctx, scene) {
         col = i % 5;
       let px = x + ((col + 0.5) * w) / 5,
         py = y + ((row + 0.5) * h) / 5;
-      let rotation, alpha, u;
+      let rotation,
+        alpha,
+        u,
+        size = 1;
       if (rebuild) {
         const rowStart = [7, 4, 2, 1, 0][row] / 13;
         const stagger =
@@ -340,44 +389,101 @@ export function render(ctx, scene) {
         rotation = u * 2;
         alpha = 1 - u;
       } else {
-        // Brief crossings can end before the random stagger has elapsed.
-        const first =
-          dragged &&
-          origin.quickPass &&
-          Math.min(4, Math.floor(origin.x * 5)) === col &&
-          Math.min(4, Math.floor(origin.y * 5)) === row;
-        const delay = first
-          ? 0
-          : (random(tile + config.seed) * 0.035) / origin.energy;
-        const fraction = clamp((departure - delay) / (1 - delay));
-        const [f, dx, dy, r, opacity] = scatter(
-          i,
-          fraction,
-          origin.x,
-          origin.y,
-          origin.energy,
-          seed,
-        );
-        u = f;
-        rotation = r;
-        alpha = opacity;
-        const pull = Math.sin(Math.PI * clamp(fraction * 6));
-        // Let the cubes separate locally before travelling across a wide row.
-        const travel = dragged ? smooth(f) : f;
-        const spread = dragged ? 0.4 + 0.6 * smooth(clamp(fraction / 0.28)) : 1;
-        px +=
-          (targetX - px) * travel +
-          dx * w * config.spread * spread +
-          (origin.x - (col + 0.5) / 5) * w * 0.12 * pull;
-        py +=
-          (targetY - py) * travel +
-          dy * h * 0.76 * spread +
-          (origin.y - (row + 0.5) / 5) * h * 0.12 * pull;
-        if (t === 1 && scene.active === k) {
-          px += Math.cos(i * golden + clock * 0.002) * 12;
-          py += Math.sin(i * golden + clock * 0.002) * 12;
-          alpha = 0.18;
+        if (streams) {
+          const rank = streams[i];
+          u = dragged
+            ? fragmentPhase(origin, departure, rank, clock, config) *
+              (origin.settleMs != null && clock >= origin.landing
+                ? (1 - reverse) * (1 - homeward)
+                : 1)
+            : streamPhase(departure, rank, origin.wave ?? 0, config);
+          // Start with the original radial burst. A common acceleration then
+          // stretches the gaps along the flight axis without grouping tiles.
+          const [, dx, dy, r] = explosion(i, u, origin.energy, seed);
+          const travel = flightDistance(u, config);
+          const arc = Math.sin(Math.PI * u);
+          const curve = config.streamCurvature * arc * (1 + 1.6 * (1 - u) ** 3);
+          const jitter = 1 + config.streamSpread * (random(tile) - 0.5);
+          const spread = config.spread * jitter;
+          const turn =
+            config.orbitalDirection * config.orbitalStrength * golden * arc * u;
+          const impulse = Math.sin(Math.PI * clamp(u * 6)) * 0.12;
+          px +=
+            (targetX - px) * travel +
+            w * (dx * spread + (origin.x - (col + 0.5) / 5) * impulse + turn);
+          py +=
+            (targetY - py) * travel +
+            h *
+              (dy * 0.76 * spread +
+                (origin.y - (row + 0.5) / 5) * impulse -
+                curve * config.streamLift);
+          rotation = r;
+          const approach = smooth(
+            clamp(
+              (u - 1 + config.absorptionRadius * 3) /
+                (3 * config.absorptionRadius),
+            ),
+          );
+          const orbit = dragged ? approach : 0;
+          const angle =
+            golden * i +
+            config.orbitalDirection * (clock - (origin.delay ?? 0)) * 0.002;
+          const radius = Math.min(12, targetY * 0.6) * orbit;
+          px += Math.cos(angle) * radius;
+          py += Math.sin(angle) * radius;
+          alpha =
+            1 - approach + orbit * (config.gravityVisualEffect ? 0.88 : 0.58);
+          size = 1 - 0.36 * approach;
+        } else {
+          // Brief crossings can end before the random stagger has elapsed.
+          const first =
+            dragged &&
+            Math.min(4, Math.floor(origin.x * 5)) === col &&
+            Math.min(4, Math.floor(origin.y * 5)) === row;
+          const delay = first
+            ? 0
+            : (random(tile + config.seed) * 0.035) / origin.energy;
+          const fraction = clamp((departure - delay) / (1 - delay));
+          const [f, dx, dy, r, opacity] = scatter(
+            i,
+            fraction,
+            origin.x,
+            origin.y,
+            origin.energy,
+            seed,
+          );
+          u = f;
+          rotation = r;
+          alpha = opacity;
+          const pull = Math.sin(Math.PI * clamp(fraction * 6));
+          // Automatic and manual playback share one trajectory.
+          const travel = f;
+          px +=
+            (targetX - px) * travel +
+            dx * w * config.spread +
+            (origin.x - (col + 0.5) / 5) * w * 0.12 * pull;
+          py +=
+            (targetY - py) * travel +
+            dy * h * 0.76 +
+            (origin.y - (row + 0.5) / 5) * h * 0.12 * pull;
+          if (t === 1 && active === k) {
+            px += Math.cos(i * golden + clock * 0.002) * 12;
+            py += Math.sin(i * golden + clock * 0.002) * 12;
+            alpha = 0.18;
+          }
         }
+      }
+      const a = i * 6;
+      if (
+        !rebuild &&
+        u === 0 &&
+        !special &&
+        !(origin.bridge != null && origin.tiles?.[a + 4])
+      ) {
+        if (mode === "auto" && origin.tiles) origin.tiles[a + 4] = 0;
+        landed |= 1 << i;
+        offsets[j * 2] = offsets[j * 2 + 1] = 0;
+        continue;
       }
       if (effect) {
         const envelope = Math.sin(Math.PI * u);
@@ -413,59 +519,97 @@ export function render(ctx, scene) {
         alpha += (1 - alpha) * special;
         rotation += Math.sin(a) * special;
       }
-      if (!rebuild)
-        alpha *= Math.max(special, reveal * smooth(clamp(rotation / 0.12)));
-      const dist =
-        pointer && k === scene.active
-          ? Math.hypot(px - pointer.x, py - pointer.y)
-          : Infinity;
-      let force = clamp(1 - dist / 55),
-        angle = pointer ? Math.atan2(py - pointer.y, px - pointer.x) : 0;
-      if (pointer?.spin) {
-        angle += pointer.spin;
-        force = clamp(1 - dist / 144);
+      // The automatic rebuild follows rows, while a drag follows a spiral.
+      // Carry the current tile pose across the handover, before pointer forces.
+      let detached = smooth(clamp(u / (rebuild ? 0.3 : 0.08)));
+      if (mode === "auto" || origin.bridge != null) {
+        if (mode === "auto") {
+          const tiles = (origin.tiles ??= new Float32Array(150));
+          tiles[a] = px / width;
+          tiles[a + 1] = py / height;
+          tiles[a + 2] = rotation;
+          tiles[a + 3] = alpha;
+          tiles[a + 4] = size;
+          tiles[a + 5] = detached;
+        } else if (origin.tiles) {
+          const mix = smooth(clamp((clock - origin.bridge) / 240)),
+            tiles = origin.tiles;
+          if (mix === 1) {
+            origin.tiles = null;
+            origin.bridge = null;
+          } else if (tiles[a + 4]) {
+            detached += (tiles[a + 5] - detached) * (1 - mix);
+            px += (tiles[a] * width - px) * (1 - mix);
+            py += (tiles[a + 1] * height - py) * (1 - mix);
+            rotation += (tiles[a + 2] - rotation) * (1 - mix);
+            alpha += (tiles[a + 3] - alpha) * (1 - mix);
+            size += (tiles[a + 4] - size) * (1 - mix);
+          }
+        }
       }
+      // Project onto the swept segment so a fast stroke cannot skip a cube.
       const offset = j * 2;
-      for (let n = 0; n < 2; n++) {
-        const goal =
-          force *
-          34 *
-          smooth(clamp(departure / (pointer?.spin ? 0.16 : 0.25))) *
-          (n ? Math.sin(angle) : Math.cos(angle));
-        offsets[offset + n] +=
-          (goal - offsets[offset + n]) *
-          clamp(scene.delta / (force ? 60 : 120));
+      const spin = k === scene.active ? pointer?.spin : 0;
+      const field = brush ?? (k === scene.active ? pointer : null);
+
+      let tx = 0,
+        ty = 0;
+      if (field && detached && alpha > 0) {
+        const t = length2
+          ? clamp(
+              ((px - field.startX) * vx + (py - field.startY) * vy) / length2,
+            )
+          : 1;
+        const dx = px - field.x + (1 - t) * vx;
+        const dy = py - field.y + (1 - t) * vy;
+        const radius = spin ? 144 : (field.radius ?? config.repelRadius ?? 48);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < radius * radius) {
+          const d = Math.sqrt(d2);
+          const angle =
+            (d > 0.001 ? Math.atan2(dy, dx) : j * golden) + (spin || 0);
+          const force = (spin ? 34 : radius * 0.72) * smooth(1 - d / radius);
+          tx = Math.cos(angle) * force;
+          ty = Math.sin(angle) * force;
+        }
       }
-      px += offsets[offset];
-      py += offsets[offset + 1];
-      if (liftRatio > 0) {
-        const lane = box.clearance ?? y;
-        const margin = Math.min(lane / 2, Math.max(w, h) * 0.2);
-        const across = (col + 0.5 + (random(tile + 11) - 0.5) * 0.94) / 5;
-        const up = (4 - row + 0.5 + (random(tile + 17) - 0.5) * 0.95) / 5;
-        const tx = Math.max(
-          w * 0.2,
-          Math.min(width - w * 0.2, x + w * (0.5 + (across - 0.5) * 1.25)),
-        );
-        const ty = y - margin - up * (lane - 2 * margin);
-        px += (tx - px) * liftRatio;
-        py += (ty - py) * liftRatio;
-        rotation += liftRatio * (0.4 + random(tile + 3) * 1.6);
-        alpha += (1 - alpha) * liftRatio;
+      const shift =
+        detached && alpha > 0
+          ? cloud?.displacement(j, px, py, width, height)
+          : null;
+      if (shift) {
+        [tx, ty] = shift;
+        rotation += (shift[3] ?? 0) * detached;
       }
+      const blend = clamp(scene.delta / (shift?.[2] ?? (tx || ty ? 48 : 110)));
+      offsets[offset] += (tx - offsets[offset]) * blend;
+      offsets[offset + 1] += (ty - offsets[offset + 1]) * blend;
+      // Finish the return exactly, including when a paused frame goes idle.
+      if (
+        !tx &&
+        !ty &&
+        Math.abs(offsets[offset]) < 0.1 &&
+        Math.abs(offsets[offset + 1]) < 0.1
+      ) {
+        offsets[offset] = offsets[offset + 1] = 0;
+      }
+      px += offsets[offset] * detached;
+      py += offsets[offset + 1] * detached;
+      if (cloud && detached > 0.25 && alpha > 0.06) {
+        cloud.radii[j] = Math.min(w, h) * 0.08;
+        cloud.centers[offset] = px;
+        cloud.centers[offset + 1] = py;
+      }
+      const force =
+        detached *
+        clamp((Math.abs(offsets[offset]) + Math.abs(offsets[offset + 1])) / 42);
       if (k === trailId) {
         const lastX = previous[i * 2],
           lastY = previous[i * 2 + 1];
         previous[i * 2] = px;
         previous[i * 2 + 1] = py;
         const distance = Math.hypot(px - lastX, py - lastY);
-        if (
-          continuing &&
-          origin.energy > 1.03 &&
-          alpha > 0 &&
-          distance > 0.5 &&
-          distance < w / 2
-        ) {
+        if (continuing && alpha > 0 && distance > 0.5 && distance < w / 2) {
           ctx.save();
           ctx.globalAlpha = 0.16 * alpha * clamp(distance / 4);
           ctx.strokeStyle = profile?.palette[i] ?? config.theme[3];
@@ -478,22 +622,49 @@ export function render(ctx, scene) {
           ctx.restore();
         }
       }
+      const tw = (w * size) / 5,
+        th = (h * size) / 5;
+      // Inexpensive flat tiles preserve the exact texture at assembly.
+      if ((rebuild && lod >= 2) || lod === 4 || (!rebuild && u < 0.045)) {
+        if (alpha > 0) {
+          const source = !rebuild && !busy ? img : (profile?.raster ?? img);
+          const sw = (source.naturalWidth ?? source.width) / 5,
+            sh = (source.naturalHeight ?? source.height) / 5;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(px, py);
+          if (lod < 4) ctx.rotate(rotation * 0.36);
+          ctx.drawImage(
+            source,
+            col * sw,
+            row * sh,
+            sw,
+            sh,
+            -tw / 2,
+            -th / 2,
+            tw,
+            th,
+          );
+          ctx.restore();
+        }
+        continue;
+      }
       if (sheet) {
         if (alpha > 0) {
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.translate(px, py);
-          ctx.rotate(rotation * 0.55);
+          if (lod < 3) ctx.rotate(rotation * 0.55);
           ctx.drawImage(
             sheet,
             col * 32,
             row * 32,
             32,
             32,
-            -w / 5,
-            -h / 5,
-            (2 * w) / 5,
-            (2 * h) / 5,
+            -tw,
+            -th,
+            2 * tw,
+            2 * th,
           );
           ctx.restore();
         }
@@ -505,15 +676,30 @@ export function render(ctx, scene) {
         i,
         px,
         py,
-        w / 5,
-        h / 5,
-        rotation + force * 0.45 * reveal,
+        tw,
+        th,
+        rotation + force * 0.45,
         alpha,
         config,
         u,
-        force * 0.3,
+        lod === 0 ? force * 0.3 : 0,
         rebuild ? smooth(clamp(u / 0.24)) : 1,
       );
     }
+    if (landed) {
+      if (pressed) ctx.filter = "brightness(1.1)";
+      drawLanded(
+        ctx,
+        busy ? (profile?.raster ?? img) : img,
+        landed,
+        x,
+        y,
+        w,
+        h,
+        scene.ratio ?? 1,
+      );
+      if (pressed) ctx.filter = "none";
+    }
   }
+  cloud?.prune();
 }

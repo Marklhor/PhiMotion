@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { render } from "../src/render.js";
-import { options } from "../src/domain.js";
+import { options, dragProgress } from "../src/domain.js";
 
 for (const reverse of [0, 0.5, 1]) {
   test(
@@ -107,37 +107,78 @@ function movingIcon() {
   return { scene, ctx, strokes: () => strokes };
 }
 
-test("drag reaches the former 250 ms pose at 100 ms and rejoins the curve at 800 ms", () => {
-  const { scene, ctx } = movingIcon();
+test("drag reaches the former 160 ms pose at 100 ms and rejoins the curve at 800 ms", () => {
+  const { scene } = movingIcon();
   Object.assign(scene.origins[0], {
-    dragRate: 0.85 / scene.config.durationMs,
+    dragRate: 0.65 / scene.config.durationMs,
     energy: 1.08,
   });
-  function sample(ms) {
-    scene.progress[0] = (ms * 0.85) / scene.config.durationMs;
-    let base;
-    ctx.drawImage = (...args) => {
-      if (args.length === 5) base = { width: args[3], alpha: ctx.globalAlpha };
-    };
-    render(ctx, scene);
-    return base;
+  const origin = scene.origins[0];
+  const sample = (ms) => dragProgress(origin, ms * origin.dragRate);
+  function original(ms) {
+    const p = ms * origin.dragRate;
+    return p * (0.32 + 0.68 * p);
   }
-  const first = sample(100);
-  assert.ok(first.width < 42 && first.width > 40);
-  function originalAlpha(ms) {
-    const p = (ms * 0.85) / scene.config.durationMs;
-    const x = Math.min(1, (p * (0.32 + 0.68 * p) * 1.08) / 0.13);
-    return 1 - (x * x * (3 - 2 * x)) ** 2;
-  }
-  assert.ok(Math.abs(first.alpha - originalAlpha(250)) < 1e-10);
-  const mid = sample(400);
-  assert.ok(mid.alpha < sample(250).alpha && sample(250).alpha < first.alpha);
-  assert.ok(sample(600).alpha < mid.alpha);
-  assert.equal(sample(800), undefined);
-  assert.deepEqual(sample(400), mid);
+  assert.ok(Math.abs(sample(100) - original(160)) < 1e-10);
+  assert.ok(
+    sample(100) < sample(250) &&
+      sample(250) < sample(400) &&
+      sample(400) < sample(600),
+  );
+  assert.ok(Math.abs(sample(800) - original(800)) < 1e-10);
 });
 
-test("nearby pointers cannot pull an intact logo or disturb returning fragments", () => {
+test("press and group effects draw a whole logo only at rest", () => {
+  const { scene, ctx } = movingIcon();
+  scene.egg = { ids: new Set([0]), strength: 1, level: 5 };
+  scene.origins[0].dragRate = 0.65 / scene.config.durationMs;
+  scene.origins[0].energy = 1.08;
+  scene.pointer = null;
+  for (const progress of [0, 0.01, 0.06, 0.12, 0.2, 0.12, 0.01, 0]) {
+    scene.pressed = progress === 0 ? 0 : -1;
+    scene.progress[0] = progress;
+    const logos = [];
+    ctx.drawImage = (_, ...args) => {
+      if (args.length === 4) logos.push(args);
+    };
+    render(ctx, scene);
+    assert.deepEqual(logos, progress === 0 ? [[10, 20, 42, 42]] : []);
+  }
+});
+
+test("a fast swipe pushes detached tiles outward and they settle without moving the logo", () => {
+  const { scene, ctx } = movingIcon();
+  scene.pointer = null;
+  scene.active = -1;
+  scene.detail = 4;
+  scene.delta = 48;
+  const centers = [];
+  ctx.translate = (x, y) => centers.push([x, y]);
+  render(ctx, scene);
+  const [[x, y]] = centers;
+  scene.brush = {
+    startX: x - 100,
+    startY: y - 10,
+    x: x + 100,
+    y: y - 10,
+    radius: 48,
+  };
+  centers.length = 0;
+  render(ctx, scene);
+  assert.ok(Math.abs(centers[0][0] - x) < 0.001);
+  assert.ok(centers[0][1] > y + 10);
+  scene.brush = null;
+  for (let i = 0; i < 20; i++) render(ctx, scene);
+  assert.ok(scene.offsets.every((n) => n === 0));
+  scene.brush = { startX: x, startY: y, x, y, radius: 64 };
+  render(ctx, scene);
+  assert.ok(scene.offsets.some((n) => Math.abs(n) > 1));
+  scene.progress[0] = 0;
+  render(ctx, scene);
+  assert.ok(scene.offsets.every((n) => n === 0));
+});
+
+test("a stale icon pointer alone cannot attract neighbouring logos", () => {
   const { scene, ctx } = movingIcon();
   scene.active = -1;
   scene.pointer = { x: 53, y: 41, spin: 1 };
@@ -171,33 +212,108 @@ test("fast strokes end on departure, including all intermediate return frames", 
   }
 });
 
-test("dispersion reveals moving fragments over a continuous logo in both directions", () => {
+test("stationary and moving pieces cover each source cell exactly once", () => {
   const { scene, ctx } = movingIcon();
   scene.pointer = null;
-  scene.origins[0].energy = 1;
-  function sample(t) {
-    scene.progress[0] = t;
-    const draws = [];
-    ctx.drawImage = (...args) => draws.push([args.length, ctx.globalAlpha]);
+  scene.detail = 4;
+  scene.active = -1;
+  for (const progress of [0.001, 0.065, 0.25, 0.065, 0.001]) {
+    scene.progress[0] = progress;
+    const coverage = new Uint8Array(25);
+    ctx.drawImage = (img, sx, sy, sw, sh, ...dest) => {
+      assert.equal(dest.length, 4);
+      for (let i = 0; i < 25; i++) {
+        const x = ((i % 5) + 0.5) * 16,
+          y = (Math.floor(i / 5) + 0.5) * 16;
+        if (x >= sx && x < sx + sw && y >= sy && y < sy + sh) coverage[i]++;
+      }
+    };
     render(ctx, scene);
-    return draws;
+    assert.ok(coverage.every((n) => n === 1));
   }
-  const first = sample(0.001);
-  assert.equal(first.length, 1);
-  assert.equal(first[0][0], 5);
-  assert.ok(first[0][1] > 0.99);
-  const mid = sample(0.065);
-  assert.equal(mid[0][0], 5);
-  assert.ok(mid[0][1] > 0 && mid[0][1] < 1);
-  assert.ok(mid.length > 1 && mid.length < 26);
-  assert.equal(sample(0.25).filter(([size]) => size === 5).length, 0);
-  assert.deepEqual(sample(0.065), mid);
-  assert.deepEqual(sample(0.001), first);
-  scene.egg = { ids: new Set([0]), strength: 1, level: 8 };
-  assert.ok(
-    sample(0.03)[0][1] > 0.97,
-    "a group effect must not break apart a barely touched icon",
-  );
+});
+
+test("F38 no full logo under an explosion or a renewed hover during return", () => {
+  for (const detail of [0, 1, 2, 3, 4]) {
+    const { scene, ctx } = movingIcon();
+    scene.pointer = null;
+    scene.detail = detail;
+    scene.sheets = new WeakMap([
+      [scene.images[0], { width: 160, height: 160 }],
+    ]);
+    const o = scene.origins[0];
+    Object.assign(o, {
+      energy: 1.08,
+      dragRate: 0.65 / scene.config.durationMs,
+    });
+    let whole = 0,
+      pieces = 0;
+    ctx.drawImage = (...args) => {
+      if (args.length === 5) whole++;
+      else pieces++;
+    };
+    for (const v of [0.03, 0.12, 0.2]) {
+      scene.progress[0] = v;
+      render(ctx, scene);
+      assert.equal(whole, 0);
+    }
+    o.startAt = 0.1;
+    o.resume = Float64Array.from({ length: 25 }, (_, i) => 0.12 - i * 0.003);
+    scene.progress[0] = 0;
+    pieces = 0;
+    render(ctx, scene);
+    assert.equal(whole, 0);
+    assert.ok(pieces > 0);
+  }
+});
+test("a returning logo never appears underneath its loose fragments", () => {
+  for (const detail of [0, 4]) {
+    const { scene, ctx } = movingIcon();
+    scene.detail = detail;
+    scene.pointer = null;
+    scene.active = -1;
+    scene.rates = [-0.01];
+    scene.ratio = 1.25;
+    const draws = [];
+    ctx.drawImage = (...args) => draws.push(args);
+    for (const t of [0.12, 0.08, 0.045, 0.01, 0.001]) {
+      draws.length = 0;
+      scene.progress[0] = t;
+      render(ctx, scene);
+      assert.ok(draws.length > 0);
+      assert.ok(draws.every((args) => args.length === 9));
+      assert.ok(draws.every((args) => args[4] < 80));
+    }
+    scene.progress[0] = 0;
+    draws.length = 0;
+    render(ctx, scene);
+    assert.deepEqual(draws, [[scene.images[0], 10, 20, 42, 42]]);
+  }
+});
+
+test("coasting and return draw fragments without a logo behind them", () => {
+  const { scene, ctx } = movingIcon();
+  scene.detail = 4;
+  scene.active = -1;
+  scene.progress[0] = 0.005;
+  scene.rates = [-0.01];
+  Object.assign(scene.origins[0], {
+    launch: 0,
+    landing: 1100,
+    dragRate: 0.00025,
+  });
+  let whole = 0;
+  ctx.drawImage = (...args) => {
+    if (args.length === 5) whole++;
+  };
+  scene.clock = 100;
+  render(ctx, scene);
+  assert.equal(whole, 0);
+  for (const clock of [5200, 5600, 5900, 6090]) {
+    scene.clock = clock;
+    render(ctx, scene);
+    assert.equal(whole, 0);
+  }
 });
 
 test("a reserve texture appears only on automatic reconstruction", () => {
@@ -223,6 +339,28 @@ test("a reserve texture appears only on automatic reconstruction", () => {
   }
 });
 
+test("FP11 first stream rises above the row while a short stroke stays local", () => {
+  const { scene, ctx } = movingIcon();
+  scene.height = 144;
+  scene.active = -1;
+  scene.width = 1000;
+  scene.boxes[0].y = 88;
+  scene.detail = 4;
+  scene.pointer = null;
+  Object.assign(scene.origins[0], {
+    launch: 0,
+    launchFrom: 0,
+    peak: 0.16,
+    landing: 1100,
+    dragRate: 0.00025,
+  });
+  scene.clock = 900;
+  const points = [];
+  ctx.translate = (x, y) => points.push([x, y]);
+  render(ctx, scene);
+  assert.ok(points.filter(([x, y]) => y < 80 && x > 35).length >= 3);
+  assert.ok(points.every(([x, y]) => x < 260 && y >= 0));
+});
 test("the five top tiles land together before the whole texture takes over", () => {
   const { scene, ctx } = movingIcon();
   scene.pointer = null;

@@ -1,34 +1,71 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  cycleProgress,
+  updateTurn,
+  rewardLevel,
   options,
   crossedIcons,
-  isRowSweep,
-  sweepHeight,
+  brake,
+  planReturn,
+  fragmentPhase,
+  dragProgress,
+  sweepProgress,
   Motion,
-  Governor,
+  AdaptiveQualityController,
   clamp,
   random,
   level,
   smooth,
 } from "./domain.js";
+import { Cloud } from "./cloud.js";
 import { render } from "./render.js";
 export { MarklhorTheme, MarklhorPreset } from "./domain.js";
 export function createPhiMotion(root, settings = {}, onState = () => {}) {
+  if (typeof onState !== "function") throw new TypeError("onState");
   const config = options(settings),
     images = [...root.querySelectorAll("img:not([data-pm-reserve])")],
-    reserve = [...root.querySelectorAll("img[data-pm-reserve]")],
+    reserve = [...root.querySelectorAll("img[data-pm-reserve]")].filter(
+      (img) => img.naturalWidth && img.naturalHeight,
+    ),
     count = images.length;
   const motion = new Motion(count, config),
-    governor = new Governor(config);
+    quality = new AdaptiveQualityController(config);
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d");
-  if (!ctx || [...images, ...reserve].some((img) => !img.naturalWidth))
+  if (!ctx || images.some((img) => !img.naturalWidth || !img.naturalHeight))
     throw Error("Missing canvas or textures");
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "pm-surface";
   const abort = new AbortController(),
     listen = (el, key, fn) =>
       el.addEventListener(key, fn, { signal: abort.signal });
+  const labels = images.map((img) => img.getAttribute?.("aria-label"));
+  let labelOrder,
+    lost = false;
+  function restoreLabels() {
+    images.forEach((img, i) =>
+      labels[i] == null
+        ? img.removeAttribute?.("aria-label")
+        : img.setAttribute("aria-label", labels[i]),
+    );
+    labelOrder = null;
+  }
+  const displaySources = [];
+  function syncLabels() {
+    const next = scene.mode === "auto" && scene.phase > 0.5;
+    const layout = next ? scene.next : scene.order;
+    if (layout === labelOrder) return;
+    labelOrder = layout;
+    layout.forEach((slot, id) => {
+      const texture =
+        (next || (scene.base?.mode === "auto" && scene.order === scene.next)) &&
+        scene.incoming?.id === id
+          ? scene.incoming.image
+          : scene.images[id];
+      displaySources[slot] = texture.getAttribute?.("src");
+      images[slot].setAttribute?.("aria-label", texture.alt);
+    });
+  }
   let stable = 0;
   // Initial page composition can span several refreshes. Start measuring
   // sustained playback only after the first five frames, without delaying input.
@@ -38,25 +75,33 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     visible = true,
     state = "playing",
     gesture,
+    hoverPoint,
+    outside,
+    interactive = config.interactive,
     manualPlay = false,
     hold,
     tap,
-    beforeTap,
+    pendingTap,
+    guardedSlot = -1,
+    free = false,
     rewind,
     cycle = 0,
     idle = 0,
     cooldown = 0,
-    settle = 0,
-    retries = 0,
-    probe;
+    settle = 0;
   const ids = images.map((_, i) => i),
     hits = new Map();
   let remaining = reserve.length;
+  const cloud = new Cloud(count, config);
+  const sequence = [];
   const scene = {
+    cloud,
     config,
+    detail: 0,
     images: images.slice(),
     progress: motion.progress,
-    origins: ids.map(() => ({ x: 0.5, y: 0.5, energy: 1, finished: -500 })),
+    rates: motion.rate,
+
     offsets: new Float32Array(count * 50),
     clock: 0,
     delta: 0,
@@ -70,14 +115,17 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       const j = Math.floor(random(config.seed + cycle * count + i) * (i + 1));
       [selected[i], selected[j]] = [selected[j], selected[i]];
     }
-    const batch = selected.slice(0, stable < 2000 ? 2 : 4);
+    const batch = selected.slice(0, stable < 2000 ? 2 : quality.profile.batch);
     batch.forEach(
       (id, i) => (next[id] = scene.order[batch[(i + 1) % batch.length]]),
     );
     scene.next = next;
     // Draw without replacement. Only completed cycles consume a reserve image.
     if (reserve.length && batch.length > 1) {
-      const index = Math.floor(Math.random() * remaining);
+      const pick = Object.hasOwn(settings, "seed")
+        ? random(config.seed + cycle * count + count)
+        : Math.random();
+      const index = Math.floor(pick * remaining);
       scene.incoming = { id: batch[0], image: reserve[index], index };
     }
   }
@@ -91,23 +139,112 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     reserve[remaining] = scene.images[id];
     if (!remaining) remaining = reserve.length;
     scene.images[id] = image;
+    scene.origins[id].ranks = null;
     scene.incoming = null;
   }
-  function reset() {
+  // Only untouched neighbours keep their frozen clock. Once transferred,
+  // a slot belongs to the live scene for the rest of the session.
+  function beginLocalPlay() {
+    const automatic = scene.mode === "auto";
+    if (
+      scene.base ||
+      manualPlay ||
+      (!automatic && (state !== "paused" || !motion.progress.some(Boolean)))
+    )
+      return;
+    if (automatic && !scene.phase) {
+      scene.incoming = null;
+      scene.mode = "manual";
+      return;
+    }
+    scene.base = {
+      touched: new Set(),
+      order: scene.order,
+      mode: scene.mode,
+      phase: scene.phase,
+      reverse: scene.reverse,
+      clock: scene.clock,
+      progress: motion.progress.slice(),
+      rates: motion.rate.slice(),
+      origins: scene.origins,
+      egg: scene.egg,
+      active: scene.active,
+      busy:
+        scene.mode === "manual" && motion.progress.filter(Boolean).length > 3,
+    };
+    if (scene.mode === "auto" && scene.phase > 0.5) scene.order = scene.next;
+
+    scene.egg = { ids: new Set(), strength: 0, level: 0 };
+    scene.mode = "manual";
+    scene.reverse = 0;
+    scene.active = motion.active = -1;
+    motion.progress.fill(0);
+    motion.rate.fill(0);
+    hits.clear();
+    if (automatic) {
+      // Keep neighbouring fragments on the original side of the swap.
+      const base = scene.base;
+      for (const id of ids) {
+        const phase = cycleProgress(base.phase, id);
+        if (base.order[id] === scene.next[id] || phase === 0 || phase === 1)
+          base.touched.add(id);
+      }
+      if (base.touched.size === count) finishBase();
+      else if (state === "playing") base.returnStart = scene.clock;
+    }
+  }
+  function finishBase() {
+    if (scene.order === scene.next) acceptIncoming();
+    scene.incoming = null;
+    scene.base = null;
+    scene.phase = 0;
+  }
+  function adopt(id) {
+    const b = scene.base;
+    if (!b || b.touched.has(id)) return;
+    b.touched.add(id);
+    const o = b.origins[id];
+    if (b.mode === "manual") {
+      const elapsed = scene.clock - b.clock;
+      for (const key of ["launch", "landing", "finished"])
+        if (o[key] != null) o[key] += elapsed;
+      o.delay = (o.delay ?? 0) + elapsed;
+      motion.progress[id] = b.progress[id];
+      motion.rate[id] = b.rates[id];
+      if (b.active === id && o.dragRate) {
+        const ms = finishContact(id);
+        motion.rate[id] = -motion.progress[id] / ms;
+      }
+    } else if (b.order[id] !== scene.next[id]) {
+      const phase = cycleProgress(b.phase, id);
+      const left =
+        b.returnStart == null
+          ? 1
+          : 1 - smooth(clamp((scene.clock - b.returnStart) / config.returnMs));
+      motion.progress[id] = 2 * Math.min(phase, 1 - phase) * left;
+      o.bridge = scene.clock;
+    }
+
+    if (b.touched.size === count) finishBase();
+  }
+  function resumeNeighbours() {
+    const b = scene.base;
+    if (!b) return;
+    if (b.mode === "manual") for (const id of ids) adopt(id);
+    else b.returnStart ??= scene.clock;
+  }
+  function reset(keepOrder = false) {
+    scene.base = null;
+    guardedSlot = -1;
+    cloud.clear();
+    sequence.length = 0;
     manualPlay = false;
-    scene.origins.forEach((o) =>
-      Object.assign(o, {
-        x: 0.5,
-        y: 0.5,
-        energy: 1,
-        dragRate: 0,
-        captured: 0,
-        launch: null,
-        launchFrom: 0,
-        landing: null,
-        finished: -500,
-      }),
-    );
+    scene.origins = ids.map(() => ({
+      x: 0.5,
+      y: 0.5,
+      energy: 1,
+      finished: -500,
+    }));
     motion.enter(-1);
     motion.progress.fill(0);
     motion.rate.fill(0);
@@ -117,7 +254,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     Object.assign(scene, {
       phase: 0,
       mode: "auto",
-      order: [...ids],
+      order: keepOrder ? scene.order : [...ids],
       reverse: 0,
       pointer: null,
       active: -1,
@@ -125,7 +262,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     shuffle();
   }
   reset();
-  function measure() {
+  function measure(redraw = true) {
     const area = root.getBoundingClientRect(),
       width = area.width,
       rise =
@@ -134,7 +271,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       height = area.height + rise + 10;
     if (!width || !area.height) return;
     const ratio = Math.min(
-      2,
+      quality.profile.ratio,
       devicePixelRatio,
       4096 / width,
       4096 / height,
@@ -171,33 +308,38 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         h: r.height,
       };
     });
-    // Reserve only the empty lane between this row and the one above.
-    for (const box of boxes) {
-      let top = 0;
-      for (const other of boxes)
-        if (other.y + other.h <= box.y) top = Math.max(top, other.y + other.h);
-      box.clearance = box.y - top;
-    }
-    Object.assign(scene, { width, height, boxes, rise });
-    draw();
+    Object.assign(scene, { width, height, boxes, rise, ratio });
+    if (redraw) draw();
   }
   function draw() {
+    if (abort.signal.aborted) return;
+    if (lost) return;
+    syncLabels();
     if (scene.width) render(ctx, scene);
+    root.classList.toggle?.(
+      "pm-cloud",
+      interactive && cloud.centers.some(Number.isFinite),
+    );
+    if (scene.brush?.released && scene.delta > 0) scene.brush = null;
+    if (scene.brush) {
+      scene.brush.startX = scene.brush.x;
+      scene.brush.startY = scene.brush.y;
+    }
   }
   function emit() {
-    onState(state, governor.suspended);
+    onState(state, quality.autoplaySuspended);
   }
   function wake() {
-    if (
-      !frame &&
-      visible &&
-      !document.hidden &&
-      !abort.signal.aborted &&
-      !probe
-    )
+    if (!lost && !frame && visible && !document.hidden && !abort.signal.aborted)
       frame = requestAnimationFrame(step);
   }
+  let autoplayTimer;
+  function clearDelay() {
+    clearTimeout(autoplayTimer);
+    autoplayTimer = null;
+  }
   function set(value) {
+    clearDelay();
     state = value;
     emit();
     wake();
@@ -210,20 +352,26 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     draw();
   }
   function play() {
+    resumeNeighbours();
+    idle = scene.clock;
+    clearTap();
     if (state === "stopped") reset();
     set("playing");
   }
   function pause() {
+    if (state === "paused") return;
+    clearTap();
     manualPlay = false;
+    settle = 0;
     set("paused");
   }
   function reverse() {
     if (rewind) return;
+    resumeNeighbours();
     rewind = {
       elapsed: 0,
       phase: scene.phase,
       progress: motion.progress.slice(),
-      state,
       start: scene.reverse,
       egg: scene.egg.strength,
     };
@@ -231,55 +379,67 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   }
   function release() {
     if (!rewind) return;
-    const prior = rewind.state;
+    // Playback commands received during rewind remain authoritative.
     rewind = null;
     if (scene.reverse >= 1) reset();
-    set(prior);
+    if (state !== "playing") manualPlay = false;
+    set(state);
   }
   function step(now) {
     frame = 0;
+    if (autoplayTimer && !gesture && !rewind) {
+      draw();
+      last = null;
+      return;
+    }
     const ms = last === null ? 0 : now - last;
     last = now;
+    const wasSuspended = quality.autoplaySuspended;
     if (startupFrames > 0) startupFrames--;
-    else if (ms > 0) governor.sample(ms);
-    if (governor.suspended) {
-      if (!canvas.hidden || (governor.elapsed === 0 && !governor.fast && ms)) {
-        canvas.hidden = true;
-        cancel();
-        cancelAnimationFrame(frame);
-        frame = 0;
-        root.classList.remove("pm-active");
-        emit();
-        const delays = [5, 8, 13, 21, 34, 55];
-        probe = setTimeout(
-          () => {
-            probe = null;
-            last = null;
-            governor.clear();
-            wake();
-          },
-          1000 * delays[Math.min(5, retries++)],
-        );
-        last = null;
-        stable = 0;
-        return;
+    // Redrawing a paused cloud must preserve the original faces and resolution.
+    else if (
+      ms > 0 &&
+      (!scene.base || state === "playing") &&
+      (state === "playing" || manualPlay || rewind)
+    )
+      quality.sample(ms);
+    const changed = scene.detail !== quality.level;
+    if (changed) {
+      scene.detail = quality.level;
+      measure(false);
+    }
+    const blocked = quality.autoplaySuspended;
+    if (blocked !== wasSuspended) emit();
+    // A user gesture always takes precedence. Only the unattended loop may
+    // park at rest. Keep sampling rAF so recovery never needs a retry timer.
+    if (
+      blocked &&
+      scene.mode === "auto" &&
+      !gesture &&
+      !rewind &&
+      state === "playing"
+    ) {
+      if (!wasSuspended || scene.phase || changed) {
+        scene.phase = 0;
+        draw();
       }
-
       wake();
       return;
     }
-    if (canvas.hidden) {
-      clearPress();
-      reset();
-      canvas.hidden = false;
-      root.classList.add("pm-active");
-      emit();
-    }
     stable += ms;
-    if (stable > 10000) retries = 0;
-    scene.delta = Math.min(100, ms);
+    scene.delta =
+      state === "paused" &&
+      !manualPlay &&
+      !gesture &&
+      settle <= 0 &&
+      !scene.brush &&
+      !cloud.grip &&
+      !rewind
+        ? 0
+        : Math.min(100, ms);
     const dt = scene.delta;
-    settle -= dt;
+    settle -= Math.min(100, ms);
+    cloud.tick(dt);
     if (rewind) {
       rewind.elapsed += dt;
       const f = clamp(rewind.elapsed / config.reverseMs);
@@ -288,7 +448,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       scene.egg.strength = rewind.egg * (1 - f);
       motion.progress.set(rewind.progress.map((v) => v * (1 - f)));
     } else if (
-      !gesture?.pending &&
+      !gesture?.grabbing &&
       (state === "playing" || (scene.mode === "manual" && manualPlay))
     ) {
       scene.clock += dt;
@@ -307,50 +467,61 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         motion.tick(dt);
         motion.progress.forEach((v, i) => {
           if (!v && motion.rate[i] < 0) {
+            idle = scene.clock;
             motion.rate[i] = 0;
-            scene.origins[i].finished = scene.clock;
-            scene.origins[i].launch = null;
-            scene.origins[i].launchFrom = 0;
-            scene.origins[i].landing = null;
+            scene.origins[i] = {
+              x: 0.5,
+              y: 0.5,
+              energy: 1,
+              finished: scene.clock,
+            };
           }
         });
+        // Count quiet time only after the last visible return.
         if (
-          !gesture &&
-          state === "playing" &&
-          scene.clock - idle >= config.idleMs
-        ) {
-          reset();
-        }
+          gesture ||
+          motion.active >= 0 ||
+          motion.progress.some(Boolean) ||
+          scene.base ||
+          cloud.grip
+        )
+          idle = scene.clock;
+        else if (state === "playing" && scene.clock - idle >= config.idleMs)
+          reset(true);
       }
       const egg = scene.egg;
       if (egg.level) {
         const t = (scene.clock - egg.start) / egg.duration;
-        egg.strength = smooth(clamp(Math.min(t * 4, (1 - t) * 4)));
-        if (t >= 1) {
-          if (egg.level >= 8) cooldown = scene.clock + 21000;
-          egg.level = 0;
+        egg.strength =
+          config.rewardStrength * smooth(clamp(Math.min(t * 4, (1 - t) * 4)));
+        if (t >= 1 || (motion.active < 0 && !motion.progress.some(Boolean))) {
+          if (egg.level >= 8)
+            cooldown = performance.now() + config.rewardCooldownMs;
+          egg.strength = egg.level = 0;
           egg.ids.clear();
         }
       }
     }
-    draw();
-    if (
-      state !== "playing" &&
+    const base = scene.base;
+    const settling =
+      base?.returnStart != null &&
+      scene.clock - base.returnStart < config.returnMs;
+    if (base?.returnStart != null && !settling) {
+      finishBase();
+    }
+    const local =
       manualPlay &&
       scene.mode === "manual" &&
-      !gesture &&
-      !motion.progress.some(Boolean) &&
-      !scene.egg.level
-    )
-      manualPlay = false;
-    const running = rewind
-      ? scene.reverse < 1
-      : !gesture?.pending &&
-        (state === "playing" ||
-          (manualPlay &&
-            scene.mode === "manual" &&
-            (motion.progress.some(Boolean) || scene.egg.level || gesture)));
-    if (running || settle > 0 || gesture?.drag) wake();
+      (motion.active >= 0 ||
+        settling ||
+        motion.progress.some(Boolean) ||
+        scene.egg.level ||
+        gesture);
+    // Keep completed local icons assembled until playback actually resumes.
+    if (state !== "playing" && !local) manualPlay = false;
+    draw();
+    const running = rewind ? scene.reverse < 1 : state === "playing" || local;
+    if (running || settle > 0 || gesture?.drag || gesture?.grabbing) wake();
     else last = null;
   }
   function slotAt(pt) {
@@ -363,184 +534,397 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       }) ?? -1
     );
   }
-  // The governor may pause the canvas. Provide direct feedback without
-  // scheduling animation frames or restarting the automatic cycle.
-  let fallbackImage = null;
-  function showFallback(e) {
-    const rect = root.getBoundingClientRect();
-    const slot = slotAt({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top + scene.rise,
-    });
-    fallbackImage?.classList.remove("pm-pressed");
-    fallbackImage = images[slot];
-    fallbackImage?.classList.add("pm-pressed");
-  }
   function clearPress() {
     scene.pressed = -1;
-    fallbackImage?.classList.remove("pm-pressed");
-    fallbackImage = null;
   }
   function point(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: e.clientX - r.left, y: e.clientY - r.top, time: e.timeStamp };
   }
   // A short crossing may start and finish between two animation frames.
-  function finishContact() {
-    const id = motion.active;
-    if (id < 0) return;
-    if (scene.origins[id].launch != null)
-      scene.origins[id].landing = scene.clock;
-    if (!scene.origins[id].dragRate) return;
-    if (motion.progress[id] < 0.04) {
-      scene.origins[id].quickPass = true;
-      motion.progress[id] = 0.04;
+  function finishContact(id = motion.active) {
+    if (id < 0) return config.returnMs;
+    const origin = scene.origins[id];
+    const duration = brake(origin, motion.progress[id], scene.clock, config);
+    motion.progress[id] = Math.max(motion.progress[id], 0.04);
+    return duration + origin.settleMs;
+  }
+  // A partial sweep or a released grab also settles pre-existing free-play fragments.
+  function returnPausedCloud() {
+    if (!free || state !== "paused") return;
+    beginLocalPlay();
+    if (!scene.base || scene.base.touched.size === count) return;
+    resumeNeighbours();
+    manualPlay = true;
+  }
+  function sweep(crossed, from, to) {
+    // Reconstruct relative contact times only within a coalesced segment.
+    const ms = Math.min(100, Math.max(0, to.time - from.time || 0));
+    for (const pt of crossed) {
+      pt.wave = ((pt.t - 1) * ms) / 100;
+      drag(pt);
     }
   }
-  function drag(pt, speed, time) {
+  function drag(pt) {
+    if (autoplayTimer) clearDelay();
+    beginLocalPlay();
     scene.pointer = pt;
     manualPlay = true;
-    if (scene.mode === "auto") {
-      motion.progress.set(
-        ids.map((i) => {
-          const v = clamp((scene.phase - 0.05 * (i % 3)) * 1.12);
-          return scene.order[i] === scene.next[i] ? 0 : 2 * Math.min(v, 1 - v);
-        }),
-      );
-      motion.rate.set(motion.progress.map((v) => -v / config.returnMs));
-      if (scene.phase > 0.5) {
-        if (
-          scene.incoming &&
-          (scene.phase - 0.05 * (scene.incoming.id % 3)) * 1.12 > 0.5
-        )
-          acceptIncoming();
-        scene.order = scene.next;
-      }
-      scene.incoming = null;
-      scene.mode = "manual";
-    }
     const slot = slotAt(pt);
     const id = scene.order.indexOf(slot);
     if (motion.active === id) return;
-    finishContact();
-    motion.enter(id, speed);
+    if (id >= 0) adopt(id);
+    motion.enter(id, true, finishContact());
     scene.trailId = -1;
     scene.active = id;
     if (id < 0) return;
-    const b = scene.boxes[slot],
-      energy = 0.9 + 0.18 * clamp((speed - 150) / 600);
-    if (!motion.progress[id])
-      scene.origins[id] = {
-        x: clamp((pt.x - b.x) / b.w),
-        y: clamp((pt.y - b.y) / b.h),
-        energy,
-        dragRate: motion.rate[id],
-        finished: -500,
-      };
-    const selected = scene.origins[id];
-    if (selected.landing != null) {
-      selected.launchFrom = sweepHeight(selected, scene.clock, config.returnMs);
-      selected.launch = scene.clock;
-      selected.landing = null;
+    returnPausedCloud();
+    const b = scene.boxes[slot];
+    const origin = scene.origins[id];
+    const returning = origin.launch != null;
+    const startAt = returning
+      ? sweepProgress(origin, scene.clock, config.returnMs, config.coastMs)
+      : motion.progress[id];
+    const keepPose = returning || startAt > 0;
+    scene.origins[id] = {
+      x: keepPose ? origin.x : clamp((pt.x - b.x) / b.w),
+      y: keepPose ? origin.y : clamp((pt.y - b.y) / b.h),
+      energy: keepPose ? origin.energy : 1.08,
+      dragRate: motion.rate[id],
+      startAt,
+      delay: origin.delay,
+      bridge: origin.bridge,
+      tiles: origin.tiles,
+      resume:
+        returning && origin.settleMs != null
+          ? Float64Array.from({ length: 25 }, (_, rank) =>
+              fragmentPhase(origin, startAt, rank, scene.clock, config),
+            )
+          : null,
+      ranks: keepPose ? origin.ranks : null,
+      wave: keepPose ? origin.wave : (pt.wave ?? 0),
+      finished: -500,
+    };
+    motion.progress[id] = 0;
+    const now = performance.now();
+    hits.set(id, now);
+    // A small screen can reach the same levels by crossing the row repeatedly.
+    while (sequence.length && now - sequence[0].at > 8000) sequence.shift();
+    if (sequence.at(-1)?.id !== id) sequence.push({ id, at: now });
+    if (sequence.length > 13) sequence.shift();
+    let n = level(hits, now);
+    if (
+      free &&
+      count < 13 &&
+      new Set(sequence.map((item) => item.id)).size === count
+    ) {
+      if (sequence.length >= 13) n = 13;
+      else if (sequence.filter((item) => now - item.at < 5000).length >= 8)
+        n = Math.max(n, 8);
     }
-    const current = { id, time, x: b.x + b.w / 2, y: b.y + b.h / 2, h: b.h };
-    const previous = gesture.lastContact;
-    if (isRowSweep(previous, current)) {
-      for (const index of [previous.id, id]) {
-        const origin = scene.origins[index];
-        if (origin.launch == null) {
-          // Capture automatic fragments where they are, then bring them
-          // back over their slot instead of leaving them at the common target.
-          if (!origin.dragRate) {
-            origin.captured = motion.progress[index];
-            origin.captureTime = scene.clock;
-            origin.dragRate = 0.8 / config.durationMs;
-            motion.progress[index] = 0.04;
-            if (index !== id) motion.rate[index] = -0.04 / config.returnMs;
-          }
-          origin.launch = scene.clock;
-          origin.landing = index === id ? null : scene.clock;
-        }
-      }
-    }
-    gesture.lastContact = current;
-    hits.set(id, scene.clock);
-    const n = level(hits, scene.clock);
-    if (n > scene.egg.level && scene.clock >= cooldown)
+    n = rewardLevel(n, free, now, cooldown);
+    if (n > scene.egg.level)
       scene.egg = {
         level: n,
         start: scene.clock,
         strength: 0,
         duration: { 3: 610, 5: 987, 8: 4181, 13: 5000 }[n],
-        ids: new Set(hits.keys()),
+        ids: new Set(
+          free && n >= 8 ? sequence.map((item) => item.id) : hits.keys(),
+        ),
       };
   }
-  function cancel() {
-    clearTimeout(tap);
-    clearTimeout(hold);
-    tap = null;
-    clearPress();
-    gesture = null;
-    scene.pointer = null;
-    finishContact();
+  function singleTap(g) {
+    const pt = g.first;
+    if (g.slot < 0) {
+      if (g.inCloud) {
+        returnPausedCloud();
+        cloud.pulse(pt);
+        settle = 1250;
+        wake();
+      }
+      return;
+    }
+    beginLocalPlay();
+    let id = scene.order.indexOf(g.slot);
+    if (id < 0) return;
+    const origin = scene.origins[id];
+    const returning = origin.clicked && origin.landing > scene.clock;
+    // A hover may precede the very first click. Only deliberate taps toggle.
+    drag(pt);
+    id = motion.active;
+    if (id < 0) return;
     motion.enter(-1);
     scene.active = -1;
+    scene.pointer = null;
+    const o = scene.origins[id];
+    const from = dragProgress(o, motion.progress[id]);
+    const riseMs = returning ? 0 : Math.max(180, config.tapRiseMs * (1 - from));
+    Object.assign(o, {
+      clicked: true,
+      launch: scene.clock,
+      launchFrom: from,
+      peak: returning ? from : Math.max(from, 0.9348),
+      riseMs: riseMs || 1,
+      landing: scene.clock + riseMs,
+    });
+    motion.progress[id] = 0.04;
+    planReturn(o, config);
+    motion.rate[id] = -0.04 / (o.settleMs + riseMs);
+    if (!returning) cloud.pulse(pt);
     idle = scene.clock;
-    settle = 610;
+    wake();
+  }
+  function clearTap() {
+    clearTimeout(tap);
+    tap = pendingTap = null;
+  }
+  function commitTap() {
+    const g = pendingTap;
+    clearTap();
+    if (g) singleTap(g);
+  }
+  function cancel() {
+    guardedSlot = -1;
+    if (cloud.grip?.release === null) {
+      cloud.release();
+      returnPausedCloud();
+    }
+    clearTap();
+    clearTimeout(hold);
+    clearPress();
+    gesture = null;
+    outside = null;
+    hoverPoint = null;
+    scene.pointer = null;
+    motion.enter(-1, false, finishContact());
+    scene.active = -1;
+    idle = scene.clock;
+    settle = Math.max(settle, cloud.grip ? config.throwMs + 1250 : 610);
     release();
     wake();
   }
-  listen(root, "pointerdown", (e) => {
-    if (gesture || e.button !== 0 || !e.isPrimary) return;
-    if (governor.suspended) {
-      root.setPointerCapture(e.pointerId);
-      showFallback(e);
-      return;
+  function setInteractive(value) {
+    if (typeof value !== "boolean") throw new TypeError("interactive");
+    if (interactive === value || abort.signal.aborted) return;
+    interactive = value;
+    if (!value) {
+      clearBrush();
+      cloud.clear();
+      scene.offsets.fill(0);
+      const id = gesture?.id;
+      if (gesture || hoverPoint || outside || tap) cancel();
+      if (id != null && root.hasPointerCapture?.(id))
+        root.releasePointerCapture(id);
+      if (scene.mode === "manual") {
+        finishBase();
+        reset(true);
+      }
+      draw();
     }
-    const second = !!tap;
-    clearTimeout(tap);
-    tap = null;
-    if (!second) beforeTap = state;
+  }
+  // Touch input can remain implicitly captured by its original target.
+  // Observe only the primary contact, without taking clicks or scroll from it.
+  function observeOutside(type, fn) {
+    document.addEventListener(type, fn, {
+      capture: true,
+      passive: true,
+      signal: abort.signal,
+    });
+  }
+  observeOutside("pointerdown", (e) => {
+    if (
+      lost ||
+      !interactive ||
+      !visible ||
+      !scene.width ||
+      gesture ||
+      outside ||
+      !e.isPrimary ||
+      e.button !== 0 ||
+      e
+        .composedPath()
+        .some((el) => el === root || el.classList?.contains("pm-active"))
+    )
+      return;
+    outside = { id: e.pointerId, pt: point(e), entered: false };
+  });
+  function followOutside(e) {
+    if (!outside || outside.id !== e.pointerId) return;
     const pt = point(e);
-    scene.pressed = slotAt(pt);
+    const from = outside.pt;
+    const crossed = crossedIcons(scene.boxes, from, pt);
+    outside.pt = pt;
+    if (!crossed.length && slotAt(pt) < 0 && motion.active < 0) return;
+    if (!outside.entered) {
+      outside.entered = true;
+      hits.clear();
+      hoverPoint = null;
+    }
+    sweep(crossed, from, pt);
+    drag(pt);
+    wake();
+  }
+  // The cloud extends above the list. Observe it without capturing page input.
+  function clearBrush() {
+    if (!scene.brush) return;
+    scene.brush = null;
+    settle = Math.max(settle, 1250);
+    wake();
+  }
+  observeOutside("pointermove", (e) => {
+    if (
+      !lost &&
+      interactive &&
+      visible &&
+      e.isPrimary &&
+      scene.width &&
+      (!e.buttons || gesture || outside) &&
+      (!gesture || gesture.id === e.pointerId)
+    ) {
+      const pt = point(e);
+      if (
+        pt.x >= 0 &&
+        pt.x <= scene.width &&
+        pt.y >= 0 &&
+        pt.y <= scene.height
+      ) {
+        const previous =
+          scene.brush?.id === e.pointerId && !scene.brush.released
+            ? scene.brush
+            : outside?.id === e.pointerId
+              ? { startX: outside.pt.x, startY: outside.pt.y }
+              : null;
+        scene.brush = {
+          ...pt,
+          id: e.pointerId,
+          startX: previous?.startX ?? pt.x,
+          startY: previous?.startY ?? pt.y,
+          radius:
+            e.pointerType === "touch"
+              ? config.touchRepelRadius
+              : config.repelRadius,
+        };
+        settle = Math.max(settle, 180);
+        wake();
+      } else clearBrush();
+    }
+    if (outside?.id !== e.pointerId) return;
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return endOutside(e);
+    for (const sample of e.getCoalescedEvents?.() ?? []) followOutside(sample);
+    followOutside(e);
+  });
+  function endOutside(e) {
+    if (scene.brush?.id === e.pointerId) {
+      if (e.type === "pointerup") {
+        scene.brush.released = true;
+        settle = Math.max(settle, 1250);
+        wake();
+      } else clearBrush();
+    }
+    if (outside?.id !== e.pointerId) return;
+    if (e.type === "pointerup") followOutside(e);
+    if (outside.entered) cancel();
+    outside = null;
+  }
+  observeOutside("scroll", clearBrush);
+  observeOutside("pointerup", endOutside);
+  observeOutside("pointercancel", endOutside);
+  listen(root, "pointerdown", (e) => {
+    if (
+      lost ||
+      !interactive ||
+      gesture ||
+      outside ||
+      e.button !== 0 ||
+      !e.isPrimary
+    )
+      return;
+    guardedSlot = -1;
+    if (hoverPoint && motion.active >= 0) cancel();
+    hoverPoint = null;
+    const pt = point(e);
+    const candidate = slotAt(pt);
+    const direct =
+      candidate >= 0 &&
+      !scene.origins[scene.order.indexOf(candidate)]?.clicked &&
+      cloud.hit(pt);
+    const slot = direct ? -1 : candidate;
+    const touch = e.pointerType === "touch";
+    const inCloud =
+      slot < 0 &&
+      cloud.hit(pt, touch ? config.touchGrabRadius : config.grabRadius);
+    const second =
+      !!pendingTap &&
+      pendingTap.slot === slot &&
+      pendingTap.touch === touch &&
+      Math.hypot(pt.x - pendingTap.first.x, pt.y - pendingTap.first.y) <
+        (touch ? 32 : 18);
+    if (tap && !second) commitTap();
+    clearTap();
+    scene.pressed = slot;
     gesture = {
       id: e.pointerId,
       second,
-      pending: true,
+      slot,
+      touch,
+      inCloud,
+      direct,
       pt,
       first: pt,
       start: e.timeStamp,
-      time: e.timeStamp,
       turn: 0,
     };
     root.setPointerCapture(e.pointerId);
     hold = setTimeout(() => {
       clearPress();
-      gesture.pending = false;
       gesture.long = true;
-      reverse();
+      if (inCloud) {
+        grab(pt);
+        wake();
+      } else if (slot >= 0) reverse();
     }, config.holdMs);
     wake();
   });
-  listen(root, "pointermove", (e) => {
-    if (governor.suspended && e.isPrimary && e.buttons & 1) {
-      showFallback(e);
+  function grab(pt) {
+    cloud.begin(pt, gesture.touch, free);
+    gesture.grabbing = true;
+  }
+  function move(e) {
+    const g = gesture;
+    if (!g && e.pointerType === "mouse" && !e.buttons && e.isPrimary) {
+      const pt = point(e);
+      const slot = slotAt(pt);
+      // Protect only uninterrupted presence on the clicked target.
+      if (guardedSlot >= 0 && slot === guardedSlot) return;
+      guardedSlot = -1;
+      if (pendingTap && !pendingTap.touch && pendingTap.slot !== slot)
+        commitTap();
+      if (hoverPoint) {
+        sweep(crossedIcons(scene.boxes, hoverPoint, pt), hoverPoint, pt);
+      } else hits.clear();
+      hoverPoint = pt;
+      if (slotAt(pt) >= 0 || motion.active >= 0) {
+        drag(pt);
+        wake();
+      }
       return;
     }
-    const g = gesture;
     if (!g || e.pointerId !== g.id) return;
     const pt = point(e),
       dx = pt.x - g.pt.x,
       dy = pt.y - g.pt.y;
+    if (!dx && !dy) return;
     if (!g.drag) {
-      if (Math.hypot(pt.x - g.first.x, pt.y - g.first.y) < config.tolerancePx)
-        return;
+      const totalX = Math.abs(pt.x - g.first.x),
+        totalY = Math.abs(pt.y - g.first.y);
+      if (Math.hypot(totalX, totalY) < config.tolerancePx) return;
       clearTimeout(hold);
       if (
         getComputedStyle(root).touchAction.includes("pan-y") &&
         e.pointerType === "touch" &&
         e.timeStamp - g.start < config.dragMs &&
-        Math.abs(dy) > Math.abs(dx)
+        totalY >= totalX
       ) {
         cancel();
         return;
@@ -550,36 +934,50 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         g.long = false;
       }
       clearPress();
-      g.pending = false;
       g.drag = true;
       hits.clear();
-      drag(g.first, 300, g.start);
+      if ((!g.touch || g.direct) && g.inCloud && !g.grabbing) {
+        grab(g.first);
+      }
+      if (g.slot >= 0) drag(g.first);
     }
-    const angle = Math.atan2(dy, dx);
-    if (g.angle !== undefined && dx * dx + dy * dy > 4)
-      g.turn += Math.atan2(
-        Math.sin(angle - g.angle),
-        Math.cos(angle - g.angle),
-      );
-    if (Math.abs(g.turn) > 2.1)
-      pt.spin = Math.sign(g.turn) * Math.min(1.6, Math.abs(g.turn) / 4);
-    g.angle = angle;
-    const distance = Math.hypot(dx, dy);
-    const speed = (1000 * distance) / Math.max(1, e.timeStamp - g.time);
-    // Follow the actual segment even when the browser coalesces pointer events.
-    if (distance > 12) {
-      for (const point of crossedIcons(scene.boxes, g.pt, pt))
-        drag(point, speed, g.time + point.t * (e.timeStamp - g.time));
+    updateTurn(g, pt);
+    if (!g.grabbing) {
+      pt.spin = cloud.spin(g.turn);
+      sweep(crossedIcons(scene.boxes, g.pt, pt), g.pt, pt);
+      const slot = slotAt(pt);
+      if (slot >= 0 || motion.active >= 0) drag(pt);
+      if (
+        !g.touch &&
+        g.slot < 0 &&
+        pt.y < scene.rise &&
+        slot < 0 &&
+        cloud.hit(pt, config.grabRadius)
+      )
+        grab(pt);
     }
-    drag(pt, speed, e.timeStamp);
+    if (g.grabbing) cloud.move(pt, g.turn);
     g.pt = pt;
-    g.time = e.timeStamp;
     wake();
+  }
+  listen(root, "pointerleave", (e) => {
+    if (interactive && !gesture && hoverPoint && e.pointerType === "mouse") {
+      move(e);
+      cancel();
+    }
+  });
+  listen(root, "pointermove", (e) => {
+    if (lost || !interactive || outside) return;
+    for (const sample of e.getCoalescedEvents?.() ?? []) move(sample);
+    move(e);
   });
   listen(root, "pointerup", (e) => {
     if (e.isPrimary) clearPress();
     const g = gesture;
     if (!g || g.id !== e.pointerId) return;
+    // Some devices report the final part of the path only on release.
+    move(e);
+    if (!gesture) return;
     clearTimeout(hold);
     gesture = null;
     if (g.drag || g.long) {
@@ -587,13 +985,14 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       return;
     }
     if (g.second) {
-      beforeTap === "playing" ? pause() : play();
-    } else {
-      stop();
-      // Only recognition of a possible second tap needs a timer.
-      tap = setTimeout(() => {
-        tap = null;
-      }, config.doubleMs);
+      state === "playing" ? pause() : play();
+    } else if (g.slot >= 0 || g.inCloud) {
+      pendingTap = g;
+      if (!g.touch && g.slot >= 0) {
+        guardedSlot = g.slot;
+        hoverPoint = g.first;
+      }
+      tap = setTimeout(commitTap, config.doubleMs);
     }
     wake();
   });
@@ -605,52 +1004,102 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     if (e.isPrimary) clearPress();
     if (gesture?.id === e.pointerId) cancel();
   });
-  listen(window, "blur", () => {
-    clearPress();
-    if (gesture) cancel();
+  function cancelInput() {
+    clearBrush();
+    if (gesture || hoverPoint || outside || tap) cancel();
+  }
+  listen(window, "blur", cancelInput);
+  listen(root, "dragstart", (e) => {
+    if (interactive) e.preventDefault();
   });
-  listen(root, "dragstart", (e) => e.preventDefault());
   listen(root, "contextmenu", (e) => {
     if (gesture) e.preventDefault();
   });
-  function visibility() {
+  function park() {
     cancelAnimationFrame(frame);
     frame = 0;
     last = null;
-    governor.clear();
-    if (!visible || document.hidden) cancel();
-    else wake();
+  }
+  function visibility() {
+    park();
+    quality.clear();
+    if (!visible || document.hidden) {
+      clearBrush();
+      cancel();
+    } else wake();
   }
   listen(document, "visibilitychange", visibility);
-  const size = new ResizeObserver(measure),
+  const size = new ResizeObserver(() => measure()),
     observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       visibility();
     });
+  if (canvas.addEventListener) {
+    listen(canvas, "contextlost", () => {
+      lost = true;
+      park();
+      cancelInput();
+      restoreLabels();
+      root.classList.add("pm-lost");
+      canvas.hidden = true;
+    });
+    listen(canvas, "contextrestored", () => {
+      lost = false;
+      canvas.hidden = false;
+      root.classList.remove("pm-lost");
+      measure();
+      wake();
+    });
+  }
   root.append(canvas);
   root.classList.add("pm-active");
   measure();
   size.observe(root);
   observer.observe(root);
+  if (config.autoplayDelayMs)
+    autoplayTimer = setTimeout(() => {
+      autoplayTimer = null;
+      wake();
+    }, config.autoplayDelayMs);
   wake();
+  const whenLive =
+    (command) =>
+    (...args) => {
+      if (!abort.signal.aborted) return command(...args);
+    };
   return {
-    play,
-    pause,
-    stop,
-    reverse,
-    release,
+    play: whenLive(play),
+    pause: whenLive(pause),
+    stop: whenLive(stop),
+    reverse: whenLive(reverse),
+    release: whenLive(release),
     getState: () => state,
+    getDisplayOrder: whenLive(() => displaySources.slice()),
+    setInteractive,
+    setFreePlay(value) {
+      if (abort.signal.aborted) return;
+      if (typeof value !== "boolean") throw new TypeError("freePlay");
+      free = value;
+      sequence.length = 0;
+      if (cloud.grip) cloud.grip.free = value;
+    },
+    isInteractive: () => interactive,
+    getPerformance: () => quality.snapshot(),
     destroy() {
+      if (abort.signal.aborted) return;
+      if (gesture && root.hasPointerCapture?.(gesture.id))
+        root.releasePointerCapture(gesture.id);
+      clearDelay();
       clearPress();
       abort.abort();
       cancelAnimationFrame(frame);
-      clearTimeout(probe);
       clearTimeout(tap);
       clearTimeout(hold);
       size.disconnect();
       observer.disconnect();
       canvas.remove();
-      root.classList.remove("pm-active");
+      restoreLabels();
+      root.classList.remove("pm-active", "pm-cloud", "pm-lost");
     },
   };
 }

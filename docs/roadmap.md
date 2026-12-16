@@ -1,0 +1,172 @@
+# PhiMotion · Feuille de route / Roadmap
+
+16 décembre 2026 · [CdCF et CdCT](requirements.fr.md) · [Requirements](requirements.en.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [FMEA](PhiMotion-review.en.md) · [FC](PhiMotion-contraintes.fr.md) · [Constraints](PhiMotion-constraints.en.md)
+
+## Périmètre / Scope
+
+Corrections, robustesse et qualification de l’existant uniquement. Toute nouvelle fonction attend une décision explicite.
+Existing behaviour, reliability and qualification only. New features require explicit approval.
+
+## Lots de la revue du 16 décembre / December 16 review batches
+
+A · F39–40. B · F41–42. C · F43–44. D · F45, Q03, Q06. Les anciens lots ci-dessous restent une référence historique / Earlier batches below are historical.
+
+| Lot | Risques / Risks | Critère de sortie / Exit criterion |
+|---|---|---|
+| A | F04–10 | Ordre stable, geste continu, capture, inertie et récupération reproductibles / Stable order and repeatable gesture, capture, inertia and cooldown |
+| B | Q01–06 | Paramètres bornés, instances indépendantes, distribution vérifiable / Bounded settings, isolated instances, verifiable distribution |
+| C | F11–14 | Vérifier les gestes, le défilement et les alternatives / Verify gestures, scrolling and alternatives |
+| D | F15, Q07 | Mesurer charge et endurance, essayer les défaillances / Measure load and endurance, exercise failures |
+| E | F01–40, Q01–07 | Conserver les preuves, actualiser les exigences et le risque résiduel / Record evidence and update requirements and residual risk |
+
+## En attente de validation / Awaiting approval
+
+- Collisions physiques facultatives, sans modifier les croisements naturels actuels / Optional physical collisions, retaining natural crossings today.
+- F11 · Nouveaux effets distinctifs des paliers 3, 5, 8 et 13 et éventuel palier 21 / New reward visuals and optional level 21.
+- F14 · Aides visuelles, animation des boutons et indications de découverte / Visual hints and animated controls.
+- Extension du contrat public par groupes imbriqués, gestes supplémentaires, nouveau rendu WebGL, Studio, site documentaire, référence API générée et livre / Nested public API, extra gestures, WebGL backend, Studio and generated publications.
+
+## Suivi et AMDEC résiduelle / Tracking and residual FMEA
+
+P = vérifié sur scénario local / local scenario passed. R = correction ou preuve partielle / further verification required. D = reporté / deferred. V = décision utilisateur attendue / awaiting approval.
+Les scores sont des estimations de conception. Pour F01 à F15, G et E restent ceux de la [revue](PhiMotion-revue.fr.md). Seule la détection D change si un essai couvre le risque. D vaut 1 pour un essai direct, 2 pour une couverture partielle, 3 sans preuve. Le tiret indique une absence de cotation initiale.
+Scores are design estimates. Severity and exposure from the [review](PhiMotion-review.en.md) stay fixed. Only detectability changes with evidence. D is 1 for direct coverage, 2 for partial coverage and 3 without evidence. A dash indicates no previous score.
+
+| ID | FC | État / State | Avant → après / Before → after | Preuve et limite / Evidence and limit |
+|---|---|---|---|---|
+| F01 | FC05 FC13 | P | 27 → 9 | input.test.js · Clic puis balayage immédiat / Click then immediate sweep |
+| F02 | FC06 FC13 | P | 27 → 9 | input.test.js · Retour D–A / Re-entry |
+| F03 | FC05 | P | 27 → 9 | input.test.js · Pause et effet local / Frozen neighbours |
+| F04 | FC05 FC06 | P | 18 → 6 | input.test.js · Comparaison de chaque identité avant et après reprise avec horloge accélérée / Identity across accelerated idle restart |
+| F05 | FC06 | R | 18 → 12 | domain.js + render.js · Transfert commun à mi-cycle, 19 × 1 001 phases. Continuité visuelle à vérifier image par image / Shared midpoint, frame continuity still needs visual review |
+| F06 | FC06 FC13 | R | 27 → 18 | cloud.test.js + input.test.js · Disque central et quatre bords testés. Vérifier les faces projetées sur matériel / Central hit area and four edges tested, projected faces pending on device |
+| F07 | FC13 | P | 18 → 6 | cloud.test.js · Demi-tour et arcs dans les deux sens / Reversal and both arc directions |
+| F08 | FC07 FC13 | R | 18 → 12 | cloud.test.js · 240 px en 400 ms, 4 et 400 événements. Refaire sur matériel / Same straight stroke at two rates, hardware pending |
+| F09 | FC06 FC31 | P | 12 → 4 | cloud.test.js · Exclusion des textures remplacées pendant la capture / Replaced tiles cannot inherit a grip |
+| F10 | FC05 | R | 12 → 8 | cloud.test.js · Paliers 3, 5, 8 et 13 et seuil de 21 s testés. Lisibilité en jeu à confirmer / All four levels and cooldown boundary tested, visual review pending |
+| F11 | FC11 | V | 6 → 6 | Effets inchangés / Unchanged effects |
+| F12 | FC02 FC03 FC13 | R | 18 → 12 | input.test.js · Direction depuis le contact initial, priorité verticale à égalité. Téléphone et stylet à qualifier / Cumulative direction, physical touch and pen pending |
+| F13 | FC01 FC06 | R | 12 → 12 | input.test.js · Six permutations avec étiquettes synchronisées. Lecteur d’écran à vérifier / Six label permutations, screen reader pending |
+| F14 | FC01 FC11 | V | 12 → 12 | Découverte sans nouvelle aide / Discovery without new hints |
+| F15 | FC07 FC08 FC39 | R | 18 → 12 | check-motion-qualification.mjs · Charge réelle locale, matériel mobile à qualifier / Local load, physical mobile pending |
+| F16 | FC05 FC06 | P | — → 3×2×1 = 6 | input.test.js · Icônes masquées après retour en pause. Conserver les cases reconstituées / Keep assembled slots visible on pause |
+| F17 | FC05 FC06 | P | — → 3×2×1 = 6 | input.test.js · Nuage résiduel. Retour après balayage partiel ou lâcher en jeu libre / Settle paused fragments after partial sweep or release |
+| F18 | FC06 FC07 FC13 | P | 3×3×2 = 18 → 3×3×1 = 9 | domain.test.js, input.test.js · Freinage depuis la pose courante, une seule inversion, retour sans relance / Brake from current pose, single turn and no second impulse |
+| F19 | FC06 | P | — | FP11 · Décollage précoce des tuiles visibles / Visible fragments lead |
+| F20 | FC06 | P | — | F18 et FP11 · Trajet local borné / Short sweep stays local |
+| F21 | FC13 | R | — | Décalage par ordre de passage et temps du segment / Stagger by crossing order and segment time |
+| F22 | FC11 | R | — | Spirale bornée, anneau sur survol maintenu / Bounded spiral, sustained hover ring |
+| F23 | FC06 | P | — | F18 et streamPhase · Phase monotone / Monotonic phase |
+| F24 | FC05 | P | — | Champ limité aux fragments détachés / Detached tiles only |
+| F25 | FC31 | P | — | Retour après sortie de l’anneau / Ring release and settlement |
+| F26 | FC01 FC02 | R | — | Vérifier les marges sur téléphones / Check physical phone margins |
+| F27 | FC07 FC08 | R | — | Charge de rendu à vérifier selon le matériel / Hardware qualification pending |
+| F28 | FC31 | P | — | Coordonnées stables sur deux pauses / Stable coordinates across two pauses |
+| F29 | FC31 | P | — | Positions conservées au contact pendant le vol et la reconstruction / Positions preserved on contact during flight and rebuild |
+| F30 | FC31 | P | — | Reprise depuis la scène courante, réserve comprise / Live pose and reserve preserved on Play |
+| F31 | FC06 | P | — | Dispersion sans cône imposé / No forced cone |
+| F32 | FC06 | P | — | Le rang ne fixe plus la hauteur / Rank no longer sets height |
+| F33 | FC06 | P | — | Explosion locale au balayage / Local burst on swipe |
+| F34 | FC06 | P | — | Écarts croissants sur le trajet avec le profil par défaut / Growing path gaps with defaults |
+| F35 | FC06 | P | — | Arrivées ordonnées des 25 fragments / Ordered arrivals for all 25 fragments |
+| F36 | FC06 FC31 | P | — | F36 · Reprise après le dernier retour en lecture seulement / Resume after final return during playback only |
+| F37 | FC06 FC13 | P | — | Prise immobile animée, décalage selon la vitesse et lâcher continu / Stationary animated grip, speed-dependent trail and continuous release |
+| F38 | FC06 | P | — | Logo UML en transparence au départ ou au survol répété. geometry.test.js vérifie les cinq niveaux de détail / UML ghost on departure or re-entry. Tested at all five detail levels. |
+| F39 | FC06 FC13 | P | 27 → 9 | Reprise en lecture sur cible ou voisine, six phases avec et sans réserve / Handover on target or neighbour across six phases with and without reserve |
+| F40 | FC05 | P | 18 → 6 | Dernière intention au relâchement, 16 scénarios / Latest intent after rewind, 16 scenarios |
+| F41 | FC11 | P | 18 → 6 | input.test.js · Reprise après les paliers 8 et 13 sur 8, 13 et 19 cases / Resume after tiers 8 and 13 |
+| F42 | FC05 | P | 12 → 6 | Lecture continue en attente du clic, fond stable pendant la prise / Playback continues during click resolution, stable background during confirmed grabs |
+| F43 | FC05 FC06 | P | 12 → 4 | Retour exact des coordonnées après répulsion et prise en pause / Exact coordinates after paused repulsion and grab |
+| F44 | FC13 | P | 12 → 4 | cloud.test.js · Réattribution après retrait et changement de texture, 25 rangs / Reuse after removal and texture change, 25 ranks |
+| F45 | FC06 FC28 | P | 12 → 4 | Désactivation et transition Vue 19 → 9 → 19 avec réserve / Disable gestures and resize with reserve |
+| Q01 | FC30 | P | — | Commandes tardives neutralisées / Late commands ignored |
+| Q02 | FC19 | P | — | Graine explicite, vingt cycles / Explicit seed over twenty cycles |
+| Q03 | FC10 FC17 FC25 FC26 FC27 FC28 FC37 | R | — | 46 entrées, 11 sous-clés performance, minimum de retour et décalage vérifiés. API étendue différée / 46 settings, 11 performance keys, return minimum and stagger verified. Extended API deferred |
+| Q04 | FC09 FC14 FC16 FC20 FC21 FC22 | P | — | home.content.js, context-map.md, HomePage.spec.js · Limite du contrôle au contexte accueil / Home context only |
+| Q05 | FC23 FC33 FC34 FC35 | P | — | motion-source.js + check-motion.mjs · Empreintes locales, déploiement non contrôlé / Local digests only |
+| Q06 | FC29 FC30 | P | — | Recette obligatoire à chaque évolution, check-motion-isolation.mjs · Deux moteurs natifs puis deux composants Vue réels, rôles inversés, pose, capture, remontage, contexte et reprise / Required on every change. Two native engines and two real Vue hosts, both directions, frozen pixels, capture, remount, context and resume |
+| Q07 | FC04 FC12 FC24 FC31 FC32 | R | — | CSP locale, images et contexte. Vérifier les en-têtes réellement déployés / Local policy and fallback, deployed headers pending |
+
+FC15, FC18, FC36, FC38 et FC40 · [Tests documentaires](../tests/requirements.test.js), [UML](PhiMotion-gestures.puml), versions FR/EN et périmètre ci-dessus / Documentation checks, UML, bilingual scope above.
+Les Q n’avaient pas de cotation initiale. Conserver la distinction entre preuve locale et conformité en production / Q items had no numeric baseline. Local checks do not certify production.
+
+## Essais locaux / Local checks
+
+Exécuter `node --test` dans PhiMotion. Dans le site PN, utiliser `npm test`, `npm run build -- --outDir dist-phimotion`, `npm run test:motion`. Chrome local requis.
+Run the engine and site commands above in their respective projects. All three browser scripts require local Chrome.
+
+### Référence historique avant les lots B à E / Historical baseline before batches B–E
+
+[Derniers résultats par lot / Latest results by batch](results.md)
+
+| Mesure / Measurement | Résultat / Result |
+|---|---|
+| Module compilé gzip / Compiled module gzip | 14,47 Ko / 14.47 kB (Vite) |
+| Chrome local, 1 440 px, 2,2 s / Local Chrome, 1,440 px, 2.2 s | 19 textures, pic de 475 dessins de fragments sur une image / 475 tile draws in one frame |
+| Intervalles rAF, médiane et 95e centile / Frame intervals, median and p95 | 16,7 ms / 17,0 ms |
+| 10, 50, 100 changements de route / Route changes | 4 335 116, 4 744 868, 4 848 960 octets JS après collecte / JS bytes after forced collection |
+| Nœuds et écouteurs / Nodes and listeners | 506–660 nœuds, 61 écouteurs / 506–660 nodes, 61 listeners |
+| Sécurité et repli / Policy and fallback | Aucune violation CSP locale relevée. Réserve absente ignorée, image visible invalide avec repli natif, perte et restauration du contexte simulées / No local CSP violations observed. Missing reserve skipped, invalid foreground falls back, simulated context recovery |
+
+Le banc accélère les transitions de navigation. La hausse de 513 844 octets exige un contrôle plus long. Les intervalles rAF mesurent la cadence du navigateur, sans isoler le coût GPU. Le test des 475 dessins charge les modules sources locaux. Les tests de navigation utilisent le site compilé. Aucun résultat ne vaut qualification d’un téléphone physique ou audit de production.
+The harness accelerates navigation transitions. The 513,844-byte increase warrants a longer run. Frame intervals do not isolate GPU time. The 475-draw test loads the local source modules. Navigation exercises the compiled site. Physical phones and production security remain outside this evidence.
+
+F18 · Premier survol de 64 ms depuis la gauche après chargement dans Chrome. Abscisse maximale mesurée sur les dessins de fragments, 18,8 % de la rangée à 390 px et 12,4 % à 1 440 px. Les 8 et 19 icônes sont revenues sans nuage. 505 combinaisons de progression contrôlées dans le domaine. Cache de textures utilisé pour les retours simultanés, puis image originale à l’assemblage.
+F18 · First 64 ms hover on the left after load in Chrome. Maximum tile drawing x was 18.8% of row width at 390 px and 12.4% at 1,440 px. All 8 and 19 icons recovered without a cloud. 505 progress combinations tested. Concurrent returns use cached textures until full assembly.
+
+### FP11 · Anneau et flux / Ring and streams
+
+Essais Chrome locaux, 390 et 1 200 px pour les balayages, 800 px pour le survol en pause, 480 px pour le glissement tactile simulé. Le maintien après déplacement de 11 px dans une icône de 36 px produit un anneau. À 19 px du centre le doigt quitte la case et le retour commence. Un appui immobile conserve la marche arrière à 500 ms. Le centre ne comporte aucun élément graphique indépendant. Préserver la rotation pour un futur usage à définir. Avec le profil par défaut, fragmentStaggerMs échelonne les départs individuels. Le rang agit sur le temps de vol. Le test mesure les écarts de progression le long du trajet avant la première arrivée. La dispersion peut rapprocher deux cubes à l’écran.
+
+Local Chrome checks at 390 and 1,200 px for sweeps, 800 px for paused hover, 480 px for simulated touch. Holding after an 11 px drag inside a 36 px icon forms the ring. At 19 px from the centre the pointer leaves the icon and triggers return. A stationary hold rewinds after 500 ms. No standalone centre graphic. Keep the rotating ring for future reuse. With default settings, fragmentStaggerMs staggers individual releases. Rank affects flight time. The test measures gaps in path progress before the first arrival. Scattering can bring two cubes closer on screen.
+
+## Jeu des icônes · Révision E / Icon play · Revision E
+
+Le test E de tests/domain.test.js vérifie le départ bref, le retour immédiat de chaque fragment après le demi-tour et la reprise en cours de trajet. Avec le profil par défaut, le plafond par icône vaut 750 + 4250 × pic^0,9 en ms. La durée individuelle dépend ensuite de la progression et du rang. Un balayage très bref atteint un pic de 0,16 et se termine en environ 2,12 s, inertie comprise.
+
+The E test covers brief bursts, immediate return after turning and re-entry. The default per-icon ceiling is 750 + 4250 × peak^0.9 ms. Individual timings also depend on phase and rank. A brief sweep peaks at 0.16 and settles in about 2.12 s including inertia.
+
+| Priorité / Priority | Travail restant / Remaining work | Critère / Acceptance |
+|---|---|---|
+| 1 | Difficulté et fluidité / Difficulty and smoothness | Balayer toute la ligne puis faire des allers-retours sur 7 à 19 icônes. Vérifier la difficulté de maintien, les demi-tours et les marges sur téléphone / Verify sustained play, turns and phone margins with 7 to 19 icons. |
+| 2 | Prise au vol · Essai sur téléphone / Grip on physical phone | Contrôler la visibilité sous le doigt, la trajectoire aux bords et le lancer / Check finger occlusion, edge motion and throw. |
+| 3 | F05–06, F08, F12–13, F15, F21–22, F26–27 | Contrôler les transitions, la prise des cubes en bordure, le défilement, le stylet, la lecture vocale et les performances réelles / Check transitions, edge grips, scrolling, pen, screen reader and device load. |
+| 4 | F10 · Enchaînements / Combos | Apprécier visuellement chaque palier en jeu libre / Review each level visually during free play. |
+| À valider / Approval needed | F11, F14 et anneau / F11, F14 and ring | Nouveaux effets, palier 21, indices de découverte, usage futur de l’anneau / New effects, level 21, hints and future ring use. |
+
+## Lot A de la revue du jeu / Gameplay review, batch A
+
+F39 · Dans tests/input.test.js, quatre cases et graine 17. Aux images 100, 140, 170, 210, 250 et 284, comparer à temps nul les coordonnées des fragments et les libellés, puis vérifier les quatre identités après retour. Le geste conserve les voisins sur leur trajectoire automatique. Seule la cible rejoint la trajectoire manuelle sur 240 ms. Vérifier également la perception sur appareil physique.
+
+F39 · Four slots, seed 17. Compare coordinates and labels without advancing time at frames 100, 140, 170, 210, 250 and 284, then verify all four identities after settlement. Neighbours keep their automatic geometry. Only the target transitions to manual flight over 240 ms. Physical review remains open.
+
+F40 · Lecture ou pause initiale, retour partiel ou complet, aucune commande ou commande Lecture, Pause ou Arrêt. La dernière commande explicite prime. / Initial playback or pause, partial or full reverse, no command or Play, Pause or Stop. The latest explicit command wins.
+
+[Bilan de recette des lots B à D / B–D acceptance report](results.md)
+
+## Lot E · Contrôles de livraison / Distribution checks
+
+[Recette E](results.md) · [Contrôles automatisés](../tests/distribution.test.js). FC12, FC23, FC27, FC32, FC33, FC36 et FC37. Comparer les sources du moteur, la copie du site et le manifeste avant diffusion. Q03 reste partiel pour le catalogue détaillé et la hiérarchie. Les extensions d’API restent à valider.
+
+Compare engine sources, site copy and manifest before distribution. Q03 remains partial for catalogue detail and configuration hierarchy. API extensions still require approval.
+
+## Développement, qualité et publication / Development, quality and publication
+
+Les branches de travail restent libres pour les essais. Les contrôles automatisés renseignent la recette et Q06 reste obligatoire pour la validation. Un résultat favorable ne donne aucune autorisation de publication. L’envoi sur GitHub, la fusion et la diffusion d’une version nécessitent un accord explicite couvrant ces opérations.
+
+Development branches remain open for experiments. Automated checks inform acceptance and Q06 remains mandatory for sign-off. Passing checks do not authorize publication. Pushing to GitHub, merging and distributing a release require explicit approval covering those operations.
+
+## G0-11 · GitHub Actions
+
+[Workflow](../.github/workflows/quality.yml) · [Contrôle du paquet](../scripts/verify-package.mjs)
+
+Sur les demandes de fusion vers main, les mises à jour de main et le lancement manuel, exécuter les tests sous Node 22 et 26. Vérifier le contenu et les empreintes des fichiers du paquet hors ligne. Permissions de lecture. Aucune publication automatique. La qualification graphique Q06 et le poids du module compilé restent contrôlés dans le site PN. Le premier passage sur GitHub reste à vérifier après envoi.
+
+Run the suite under Node 22 and 26 on pull requests targeting main, pushes to main and manual dispatch. Verify the offline package inventory and file digests. Read-only permissions, no automatic publication. The PN site retains Q06 browser checks and compiled size monitoring. Confirm the first hosted run after pushing.
+
+## Reprise / Next review
+
+1. Refaire F05, F06, F08 et F12 sur téléphone et stylet, puis F13 avec lecteur d’écran / Repeat on hardware, then with a screen reader.
+2. Examiner les objets retenus après une session longue et comparer le rendu complet si nécessaire / Inspect retained objects over longer sessions and compare full renderers if needed.
+3. Vérifier la CSP déployée et la publication des sources lors de la mise en ligne / Verify deployed CSP and corresponding sources on release.
+4. Recueillir une décision sur F11 et F14 avant tout nouvel effet / Obtain approval before adding effects or hints.

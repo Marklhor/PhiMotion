@@ -6,9 +6,9 @@ participant Motion
 participant "Canvas renderer" as Canvas
 Visitor -> Adapter : move(A)
 Adapter -> Motion : enter(A)
-Motion -> Motion : rate[B] = -progress[B] / returnMs
+Motion -> Motion : coast(B) then return each fragment within settleMs
 Motion -> Motion : active = A
-Motion -> Motion : rate[A] = 1 / durationMs
+Motion -> Motion : resume(A, dragRate / durationMs)
 Adapter -> Motion : tick(deltaMs)
 Adapter -> Canvas : render(scene)
 alt cancellation
@@ -26,6 +26,7 @@ Paused --> Stopped : stop
 Stopped --> Playing : play
 Playing --> Reverse : hold
 Paused --> Reverse : hold
-Reverse --> Paused : release [prior = paused]
-Reverse --> Playing : release [prior = playing]
+Reverse --> Stopped : stop
+Reverse --> Paused : release [latestIntent = paused]
+Reverse --> Playing : release [latestIntent = playing]
 @enduml

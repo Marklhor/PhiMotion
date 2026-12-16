@@ -8,6 +8,31 @@ import { options } from "../src/domain.js";
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
 
+test("release guides agree on the package version and link to local policies", () => {
+  const { version } = JSON.parse(read("package.json"));
+  const guides = ["README.md", "README.fr.md"];
+  const policies = [
+    "SECURITY.md",
+    "TRADEMARKS.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+  ];
+  assert.ok(read("CHANGELOG.md").includes("## " + version + " "));
+  for (const guide of guides) {
+    const text = read(guide);
+    assert.ok(text.includes("**" + version + "**"), guide);
+    for (const policy of policies)
+      assert.ok(text.includes("(" + policy + ")"), policy);
+  }
+  for (const policy of policies) {
+    const text = read(policy);
+    for (const [, link] of text.matchAll(/\]\(([^)]+)\)/g)) {
+      if (!link.startsWith("https://"))
+        assert.ok(existsSync(new URL(link, root)), link);
+    }
+  }
+});
+
 test("SEC-007 only records are accepted as configuration", () => {
   for (const invalid of [
     true,

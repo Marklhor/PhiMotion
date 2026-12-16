@@ -164,6 +164,20 @@ Sur les demandes de fusion vers main, les mises à jour de main et le lancement 
 
 Run the suite under Node 22 and 26 on pull requests targeting main, pushes to main and manual dispatch. Verify the offline package inventory and file digests. Read-only permissions, no automatic publication. The PN site retains Q06 browser checks and compiled size monitoring. Confirm the first hosted run after pushing.
 
+## G0 · 0.1.0-alpha.1
+
+| Étape / Step | Périmètre / Scope |
+|---|---|
+| G0-01–03 | Inventaire, historique, contrôle ciblé des données privées / Inventory, history, targeted privacy checks |
+| G0-04–09 | Exclusions Git, guides FR et EN, journal, sécurité, contribution, identité graphique / Git exclusions, bilingual guides, changes, security, contribution and branding |
+| G0-10–11 | Version alpha et recette en lecture seule. Exécution hébergée à vérifier après envoi / Alpha metadata and read-only workflow. Hosted run pending upload |
+| G0-12–14 | Copie Git locale propre, tests, empreintes des archives et commits locaux / Clean local Git copy, tests, archive digests and local commits |
+| G0-15–17 | En attente d’autorisation. Envoi, demande de fusion, fusion, tag et publication / Awaiting approval. Push, pull request, merge, tag and release |
+
+Les mesures du lot E restent celles du moteur avant préparation documentaire. Les archives de travail restent hors du dépôt. Le bilan local de G0 précise le commit testé et les empreintes des archives.
+
+Batch E measurements describe the engine before release documentation. Working archives stay outside the repository. The local G0 report identifies the tested commit and archive digests.
+
 ## Reprise / Next review
 
 1. Refaire F05, F06, F08 et F12 sur téléphone et stylet, puis F13 avec lecteur d’écran / Repeat on hardware, then with a screen reader.

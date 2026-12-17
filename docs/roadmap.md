@@ -331,3 +331,10 @@ Alpha.8 · J11.3–J11.12 · FC43 · [Français](distribution.fr.md) · [English
 | F126 | Divulgation / Disclosure | Revoir la liste et les contenus / Review inventory and contents |
 | F127 | Téléchargement divergent / Different download | Comparer les empreintes après publication / Compare digests after release |
 | F128 | Surcoût client / Client overhead | Comparer les modules et le paquet compilé / Compare modules and bundle |
+
+## L1–L12 · Alpha.9 · Fibonacci
+
+- L1–L3 · L’étude F5 demandait une activation volontaire. Aucun composant animé antérieur retrouvé dans Git. Conserver les cinq SVG, y compris au second incident Canvas. / F5 required opt-in playback. No historical animated component was found in Git. Retain all five SVGs even after repeated canvas loss.
+- L4–L6 · `orderedCycle` désactivé par défaut. Activé pour Fibonacci, il exclut la réserve, conserve les cases et échelonne les arrivées selon l’ordre du DOM. / Off by default. When enabled for Fibonacci it ignores the reserve, keeps slots fixed and staggers landings in DOM order.
+- L7–L9 · Jeu libre explicite, défilement vertical et zoom disponibles. Suspendre hors écran, détruire au démontage et en mouvement réduit. Vérifier Q06 dans les deux sens. / Explicit free play, vertical scrolling and zoom. Park offscreen and destroy on unmount or reduced motion. Check Q06 in both directions.
+- L10–L12 · [Recette / Checks](results.md). Garder la timeline et les effets supplémentaires des commandes pour plus tard. / Timeline and extra control effects remain deferred.

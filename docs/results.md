@@ -1,5 +1,12 @@
 # PhiMotion · Recette locale / Local qualification
 
+## 0.1.0-alpha.9 · L1–L12 · Local
+
+- 177 tests Node et 138 tests PN. Q06 natif et Vue. Sur Home, géométrie identique à 320, 390 et 1 366 px. Aucun écart sur les commandes Canvas suivies et les pixels échantillonnés des scénarios de référence aux densités 1 et 2. Module gzipSync de 18 582 octets.
+- 177 Node and 138 PN tests. Native and Vue Q06. Home geometry unchanged at 320, 390 and 1366 px. No differences in tracked Canvas calls or sampled pixels for reference scenarios at DPR 1 and 2. gzipSync module size 18,582 bytes.
+- Chrome et Edge 159 sous Windows, tactile émulé. Firefox 162 sans interface graphique. Activation, pause, jeu, reprise, sortie de fenêtre et changement de route. Chrome, 360 intervalles, p95 16,8 ms. À 20, 40 et 60 retours après stabilisation, un canevas, 1 059 nœuds et 73 écouteurs. Perte de contexte simulée puis repli SVG vérifié. R-J9-01, Safari et essais physiques restent ouverts.
+- Chrome and Edge 159 on Windows with emulated touch. Headless Firefox 162. Activation, pause, game mode, resume, offscreen and route changes. Chrome, 360 intervals, p95 16.8 ms. After settling at 20, 40 and 60 returns, one canvas, 1,059 nodes and 73 listeners. Simulated context loss and SVG fallback verified. R-J9-01, Safari and physical devices remain open.
+
 ## 0.1.0-alpha.8 · J11 · Candidate locale / Local candidate
 
 [Procédure](distribution.fr.md) · [Procedure](distribution.en.md) · [AMDEC / FMEA](roadmap.md#fp19)

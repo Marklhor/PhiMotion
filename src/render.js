@@ -277,9 +277,9 @@ export function render(ctx, scene) {
     const origin = pose.origins[k];
     const raw =
       mode === "auto"
-        ? layout[k] === next[k]
+        ? !config.orderedCycle && layout[k] === next[k]
           ? 0
-          : cycleProgress(phase, k)
+          : cycleProgress(phase, k, config.orderedCycle ? images.length : 0)
         : pose.progress[k];
     // Ease fresh drags in both directions without resetting an interrupted return.
     const dragged = mode === "manual" && origin.dragRate > 0;

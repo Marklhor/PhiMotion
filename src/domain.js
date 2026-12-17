@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Stagger departure and landing, with a single texture handover at halfway.
-export function cycleProgress(phase, id) {
-  const delay = (id % 3) * 0.05;
+export function cycleProgress(phase, id, orderedCount = 0) {
+  // Keep the original three groups for shuffled scenes. Ordered scenes
+  // finish left to right with the last landing before the cycle boundary.
+  const delay = orderedCount
+    ? (0.1 * id) / Math.max(1, orderedCount - 1)
+    : (id % 3) * 0.05;
   return phase <= 0.5
     ? clamp(((phase - delay) * 0.5) / (0.5 - delay))
     : 0.5 + 0.5 * clamp((phase - 0.5) / (1 / 1.12 - 0.5 + delay));
@@ -185,6 +189,7 @@ export const MarklhorPreset = Object.freeze({
   spinScale: 1,
   rewardStrength: 1,
   interactive: true,
+  orderedCycle: false,
   durationMs: 2584,
   returnMs: 5000,
   reverseMs: 3000,

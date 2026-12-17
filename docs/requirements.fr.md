@@ -68,7 +68,7 @@ Les cubes visibles proches du contact partent en premier. La phase de vol déter
 | `spinScale` | 1 | 0–2 |
 | `rewardStrength` | 1 | 0–1 |
 
-Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 48 entrées dont performance avec 11 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
+Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 49 entrées dont performance avec 11 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
 
 ## Recette des lots B, C et D
 

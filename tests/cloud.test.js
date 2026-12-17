@@ -195,3 +195,204 @@ test("wave pushes nearby cubes out, then expires", () => {
   for (const key of ["grabRadius", "touchGrabRadius", "throwMs"])
     assert.throws(() => options({ [key]: Infinity }));
 });
+
+test("FP12 fast contact includes available source cells and skips transparent cells", () => {
+  const c = new Cloud(4, options({ cloudInteraction: { enabled: true } }));
+  c.centers.set([10, 25]);
+  c.radii[0] = 1;
+  c.begin({ x: 10, y: 25 }, false, false);
+  c.surface(0, 0, 0, 50, 50, [12]);
+  c.surface(1, 60, 0, 50, 50, [12]);
+  c.surface(2, 120, 0, 50, 50, [0, 24]);
+  c.surface(3, 180, 0, 50, 50, [12]);
+  c.centers[0] = 205;
+  const hits = c.contacts();
+  assert.deepEqual([...hits.keys()], [0, 1, 3]);
+  assert.equal(hits.get(1).x, 80);
+  assert.deepEqual([...c.grip.overlap], [3]);
+  c.centers[0] = 191;
+  assert.ok(!c.contacts().has(1));
+  c.centers.set([195, 25], 50);
+  c.move({ x: 195, y: 25 }, 0);
+  assert.equal(c.grip.members.size, 1);
+  c.centers[0] = 10;
+  assert.deepEqual([...c.contacts().keys()], [0, 1]);
+});
+test("FP12 opt-in and target bounds are instance-local", () => {
+  const policy = { enabled: true, maxAffectedIcons: 1 };
+  const a = options({ cloudInteraction: policy });
+  policy.enabled = false;
+  assert.equal(options().cloudInteraction.enabled, false);
+  assert.ok(a.cloudInteraction.enabled);
+  assert.ok(Object.isFrozen(a.cloudInteraction));
+  for (const invalid of [
+    null,
+    [],
+    true,
+    { enabled: 1 },
+    { absorbFragments: true },
+    { maxAffectedIcons: 0 },
+    { maxAffectedIcons: 3 },
+    { maxAffectedIcons: 1.2 },
+    { contactMode: "magnet" },
+  ])
+    assert.throws(() => options({ cloudInteraction: invalid }));
+});
+
+function puzzle(count = 2) {
+  return new Cloud(
+    count,
+    options({ cloudInteraction: { enabled: true }, grabRadius: 40 }),
+  );
+}
+test("FP13 membership excludes only missing cells, even with no visible pieces left", () => {
+  const c = puzzle();
+  c.centers.set([25, 25], 24);
+  c.begin({ x: 25, y: 25 }, false, false);
+  c.surface(0, 0, 0, 50, 50, [12]);
+  assert.equal(c.masks[0], 1 << 12);
+  assert.equal(c.contacts().size, 0);
+  c.surface(0, 0, 0, 50, 50, [12, 13]);
+  c.centers[24] = 36;
+  assert.ok(c.contacts().has(0));
+  assert.equal(c.owned.size, 1);
+});
+test("FP13 multi-source release, mid-return re-grab and independent cleanup", () => {
+  const c = puzzle();
+  const pt = { x: 30, y: 20 };
+  c.centers.set([30, 20]);
+  c.centers.set([40, 20], 98);
+  c.begin(pt, true, true);
+  assert.deepEqual([...c.masks], [1, 1 << 24]);
+  c.release();
+  c.tick(160);
+  assert.equal(c.owned.size, 2);
+  c.centers[98] = 200;
+  c.begin(pt, false, true);
+  c.tick(500);
+  assert.deepEqual([...c.masks], [1, 0]);
+  assert.equal(c.owned.size, 1);
+  c.release();
+  c.tick(500);
+  assert.deepEqual([...c.masks], [0, 0]);
+  assert.equal(c.owned.size, 0);
+});
+test("FP13 texture invalidation drops obsolete ownership without affecting another source", () => {
+  const c = puzzle();
+  c.centers.set([20, 20]);
+  c.centers.set([20, 20], 50);
+  c.begin({ x: 20, y: 20 }, false, true);
+  c.bindTexture(0, {});
+  assert.deepEqual([...c.masks], [0, 1]);
+  assert.deepEqual([...c.grip.members.keys()], [25]);
+  c.release();
+  c.clear();
+  assert.deepEqual([...c.masks], [0, 0]);
+  assert.equal(c.owned.size, 0);
+});
+
+function launchPiece(distance = 400, key = 0, settings = {}) {
+  const c = new Cloud(
+    2,
+    options({ fragmentReturn: { enabled: true, ...settings } }),
+  );
+  c.centers.set([20, 40], key * 2);
+  c.begin({ x: 20, y: 40 }, false, true);
+  const p = c.owned.get(key);
+  c.carry(key, p, 0, 800, 600, 20 + distance, 40);
+  c.release();
+  return { c, p };
+}
+test("FP14 defaults remain optional, bounded and immutable", () => {
+  assert.equal(options().fragmentReturn.enabled, false);
+  const custom = { minDurationMs: 850 };
+  const config = options({ fragmentReturn: custom });
+  custom.minDurationMs = 1;
+  assert.ok(Object.isFrozen(config.fragmentReturn));
+  assert.equal(config.fragmentReturn.minDurationMs, 850);
+  for (const fragmentReturn of [
+    null,
+    [],
+    { unknown: 1 },
+    { enabled: 1 },
+    { minDurationMs: 500 },
+    { maxDurationMs: 800 },
+    { curvature: NaN },
+    { distanceExponent: Infinity },
+    { durationVariation: 0.06 },
+    { mouseCatchRadius: -1 },
+    { interception: "true" },
+  ])
+    assert.throws(() => options({ fragmentReturn }));
+});
+test("FP14 distance follows the diagonal, with uninterrupted motion and bounded timing", () => {
+  assert.equal(launchPiece(0).p.duration, 987);
+  assert.equal(launchPiece(1000).p.duration, 4181);
+  const { c, p } = launchPiece();
+  assert.ok(Math.abs(p.duration - 2584) < 12);
+  for (let i = 0; i < 100; i++) {
+    const before = p.x;
+    c.tick(p.duration / 101);
+    c.carry(0, p, 16, 800, 600, 420, 40);
+    assert.ok(p.x > before && p.x < 420);
+    assert.equal(c.masks[0], 1);
+  }
+  c.tick(40);
+  assert.equal(c.owned.size, 0);
+  assert.equal(c.masks[0], 0);
+});
+test("FP14 independent curves converge on a moving cell and stay inside the scene", () => {
+  const { c, p } = launchPiece(400, 1);
+  c.tick(p.duration / 2);
+  c.carry(1, p, 16, 800, 600, 420, 40);
+  assert.notEqual(p.y, 40);
+  c.tick(p.duration / 2 - 1);
+  c.carry(1, p, 16, 800, 600, 490, 50);
+  assert.ok(Math.hypot(p.x - 490, p.y - 50) < 0.01);
+  c.carry(1, p, 16, 200, 30, 490, 50);
+  assert.equal(p.x, 200);
+  assert.equal(p.y, 30);
+});
+test("FP15 precise radii, swept contact, opt-out and no ambient absorption", () => {
+  const { c, p } = launchPiece();
+  c.radii[0] = 4;
+  assert.ok(!c.intercept({ x: 37, y: 40 }, false));
+  assert.ok(c.intercept({ x: 37, y: 40 }, true));
+  p.lastX = 100;
+  const pt = { x: 60, y: 40 };
+  assert.ok(!c.intercept(pt, false));
+  const selected = c.intercept(pt, false, true);
+  assert.deepEqual(selected, [{ id: 0, d: 0 }]);
+  c.begin(pt, false, true, selected);
+  assert.equal(c.owned.get(0).x, 20);
+  c.centers.set([60, 40], 2);
+  c.move(pt, 0);
+  c.tick(5000);
+  assert.equal(c.owned.size, 1);
+  assert.equal(c.owned.get(0).elapsed, null);
+  assert.equal(
+    launchPiece(300, 0, { interception: false }).c.intercept(
+      { x: 20, y: 40 },
+      false,
+    ),
+    undefined,
+  );
+});
+test("FP15 simultaneous sources and isolation across repeated interceptions", () => {
+  const { c } = launchPiece();
+  const other = launchPiece().c;
+  c.centers.set([100, 40], 50);
+  c.begin({ x: 100, y: 40 }, true, true);
+  c.release();
+  for (let n = 0; n < 50; n++) {
+    const pt = { x: 20, y: 40 };
+    c.begin(pt, false, true, c.intercept(pt, false));
+    c.tick(100);
+    c.release();
+  }
+  assert.deepEqual([...c.masks], [1, 0]);
+  assert.equal(other.owned.get(0).elapsed, 0);
+  c.tick(4200);
+  assert.equal(c.owned.size, 0);
+  assert.ok(!c.intercept({ x: 20, y: 40 }, false));
+});

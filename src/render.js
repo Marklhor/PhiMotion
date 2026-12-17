@@ -314,18 +314,20 @@ export function render(ctx, scene) {
     // The slot determines the available space, never the texture's aspect ratio.
     const fit = Math.min(1, box.w / home.w, box.h / home.h);
     const pressed = boxes[scene.pressed] === box;
-    const scale = fit + (1 - fit) * reverse;
-    const w = home.w * scale,
-      h = home.h * scale;
-    const x =
-      (box.x + (box.w - home.w * fit) / 2) * (1 - reverse) + home.x * reverse;
-    const y =
-      (box.y + (box.h - home.h * fit) / 2) * (1 - reverse) + home.y * reverse;
+    // A rewind assembles in the visible slot, including after a permutation.
+    const w = home.w * fit,
+      h = home.h * fit;
+    const x = box.x + (box.w - w) / 2;
+    const y = box.y + (box.h - h) / 2;
+    if (cloud?.grip?.surfaces)
+      cloud.surface(k, x, y, w, h, profileFor(img)?.visible);
     // A quick sweep can trigger a group effect before any cube has detached.
     const wave = egg.ids.has(k) ? egg.strength * (1 - homeward) : 0;
     const special = wave * smooth(clamp((t - 0.09) / 0.17));
     if (mode === "auto" && (t === 0 || t === 1)) origin.tiles = null;
-    if (!special && (t <= 1e-12 || (t === 1 && rebuild))) {
+    const missing = cloud?.masks?.[k] ?? 0;
+    const complete = !special && (t <= 1e-12 || (t === 1 && rebuild));
+    if (complete && !missing) {
       offsets?.fill(0, k * 50, (k + 1) * 50);
       // Highlight completion without ever enlarging the assembled logo.
       const pulse = detail < 2 ? clamp(1 - (clock - origin.finished) / 377) : 0;
@@ -375,7 +377,15 @@ export function render(ctx, scene) {
         alpha,
         u,
         size = 1;
-      if (rebuild) {
+      const piece = missing & (1 << i) ? cloud.owned.get(j) : null;
+      if (complete) {
+        if (!piece) {
+          landed |= 1 << i;
+          continue;
+        }
+        u = rotation = 0;
+        alpha = 1;
+      } else if (rebuild) {
         const rowStart = [7, 4, 2, 1, 0][row] / 13;
         const stagger =
           effect === "steps" ? col / 4 : random(tile + config.seed);
@@ -475,6 +485,7 @@ export function render(ctx, scene) {
       }
       const a = i * 6;
       if (
+        !piece &&
         !rebuild &&
         u === 0 &&
         !special &&
@@ -554,7 +565,7 @@ export function render(ctx, scene) {
 
       let tx = 0,
         ty = 0;
-      if (field && detached && alpha > 0) {
+      if (!piece && field && detached && alpha > 0) {
         const t = length2
           ? clamp(
               ((px - field.startX) * vx + (py - field.startY) * vy) / length2,
@@ -574,7 +585,7 @@ export function render(ctx, scene) {
         }
       }
       const shift =
-        detached && alpha > 0
+        !piece && detached && alpha > 0
           ? cloud?.displacement(j, px, py, width, height)
           : null;
       if (shift) {
@@ -595,7 +606,32 @@ export function render(ctx, scene) {
       }
       px += offsets[offset] * detached;
       py += offsets[offset + 1] * detached;
-      if (cloud && detached > 0.25 && alpha > 0.06) {
+      if (piece) {
+        const weight = cloud.carry(
+          j,
+          piece,
+          scene.delta,
+          width,
+          height,
+          px,
+          py,
+        );
+        if (config.fragmentReturn?.enabled) {
+          px = piece.x;
+          py = piece.y;
+        } else {
+          const travel =
+            piece.elapsed === null ? 0 : piece.elapsed / piece.duration;
+          px += (piece.x + (piece.vx ?? 0) * travel - px) * weight;
+          py += (piece.y + (piece.vy ?? 0) * travel - py) * weight;
+        }
+        rotation += (piece.angle - rotation) * weight;
+        alpha += (1 - alpha) * weight;
+        size += (1 - size) * weight;
+        u += (1 - u) * weight;
+        detached += (1 - detached) * weight;
+      }
+      if (cloud && (piece || (detached > 0.25 && alpha > 0.06))) {
         cloud.radii[j] = Math.min(w, h) * 0.08;
         cloud.centers[offset] = px;
         cloud.centers[offset + 1] = py;
@@ -603,7 +639,7 @@ export function render(ctx, scene) {
       const force =
         detached *
         clamp((Math.abs(offsets[offset]) + Math.abs(offsets[offset + 1])) / 42);
-      if (k === trailId) {
+      if (!piece && k === trailId) {
         const lastX = previous[i * 2],
           lastY = previous[i * 2 + 1];
         previous[i * 2] = px;
@@ -649,7 +685,7 @@ export function render(ctx, scene) {
         }
         continue;
       }
-      if (sheet) {
+      if (sheet && !piece) {
         if (alpha > 0) {
           ctx.save();
           ctx.globalAlpha = alpha;

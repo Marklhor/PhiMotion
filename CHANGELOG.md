@@ -1,6 +1,39 @@
 # Journal des modifications / Changelog
 
-## 0.1.0-alpha.1 · En préparation / Unreleased
+## 0.1.0-alpha.5 · Candidate locale / Local candidate
+
+- FP14 et FP15 · Le retour des cubes relâchés s’adapte à la distance. Une nouvelle prise intercepte uniquement les cubes à portée. Le site PN active fragmentReturn. Les réglages historiques restent disponibles.
+- FP14 and FP15 · Released cubes return according to distance. A new press intercepts only pieces within reach. PN enables fragmentReturn. Existing settings remain available.
+
+## 0.1.0-alpha.4 · Candidate locale / Local candidate
+
+- FP12 et FP13 · Les cubes transportés peuvent déclencher leur propre icône. Les cellules absentes restent transparentes pendant la prise et la restitution. Une reprise en vol conserve une seule identité. Les réglages publics de l’alpha.3 restent valides.
+- FP12 and FP13 · Held cubes can trigger their own icon. Missing cells stay transparent during transport and return. Re-grabbing preserves a single identity. Existing alpha.3 public settings remain valid.
+
+## 0.1.0-alpha.3 · Candidate locale / Local candidate
+
+- FP12 · Les cubes transportés peuvent décomposer les icônes par contact. Le site PN active cette option en lecture et en jeu libre. La pause classique reste protégée. Les retours progressent pendant la prise. Les formules d’explosion et d’étirement sont conservées.
+- FP12 · Held fragments can trigger icons by contact. The PN site enables this during playback and free play. Ordinary pause stays protected. Returns advance during transport. Explosion and stretch formulas are unchanged.
+
+## 0.1.0-alpha.2 · Candidate locale / Local candidate
+
+### Français
+
+- Le maintien reconstruit les textures visibles dans leur case. La suspension de sécurité conserve la disposition et la réserve. La désactivation des gestes préserve les voisins figés.
+- Le défilement vertical est prioritaire en mode normal. La première instance qui reçoit un balayage extérieur conserve le geste.
+- Une image seule et un nuage vide évitent les dessins inutiles. Le moteur libère les ressources en cas d’échec au montage et signale une fois un rappel d’état défaillant.
+- Les seuils de performance suivent une priorité explicite. La graine est fixée au montage. Les positions de référence du geste de l’alpha.1 sont contrôlées par les tests.
+- Auteur du paquet et des guides harmonisé sous Marklhor. Licence MPL-2.0 et droits sur l’identité inchangés.
+
+### English
+
+- Holding restores the visible textures in place. Emergency parking preserves the layout and pool. Disabling gestures keeps frozen neighbours intact.
+- Normal mode prioritises vertical scrolling. The first instance entered owns an outside sweep.
+- Single images and empty clouds avoid unnecessary painting. Failed mounts release resources and a faulty state callback is reported once.
+- Performance settings have explicit precedence. Seed selection is fixed at mount. Tests check the alpha.1 gesture coordinates.
+- Package and guide authorship aligned under Marklhor. MPL-2.0 and brand rights remain unchanged.
+
+## 0.1.0-alpha.1 · Référence / Baseline
 
 Première référence alpha locale. Les mesures datées du lot E concernent la version de travail 0.1.0. Les quatre modules du moteur restent identiques. Les changements de préparation portent sur la distribution, les guides et la recette.
 

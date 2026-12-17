@@ -2,6 +2,20 @@
 
 16 décembre 2026 · [CdCF et CdCT](requirements.fr.md) · [Requirements](requirements.en.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [FMEA](PhiMotion-review.en.md) · [FC](PhiMotion-contraintes.fr.md) · [Constraints](PhiMotion-constraints.en.md)
 
+## H1–H6 · 0.1.0-alpha.2 · 17 décembre 2026
+
+Les cotations historiques restent inchangées en attente de fréquences terrain. Les essais suivants complètent le registre. / Historical scores remain unchanged pending field data. These checks supplement the register.
+
+| AMDEC / FMEA | Défaillance et effet / Failure and effect | Prévention et détection / Prevention and detection |
+|---|---|---|
+| F01–02, F12, Q06 | Défilement joué ou geste dupliqué / Scroll triggers play or duplicate input | Direction, dernier segment et première rangée / Direction, final segment and first row. H2 + Q06. Recette tactile physique à faire / Physical touch pending. |
+| F18, F39–40, Q02 | Échange inattendu ou double tirage / Unexpected swap or double draw | Conserver le côté visible, tests de part et d’autre du milieu / Preserve visible side, test both halves. H1–H2. |
+| F43–45 | Voisin réassemblé à la désactivation / Frozen neighbour reset on disable | Dissocier les entrées du reset et comparer les coordonnées / Separate input and reset, compare coordinates. H2. |
+| F15, F36 | Surcharge, reprise incohérente, travail à vide / Overload, stale recovery, idle work | Ordre et compteur de dessins / Layout and draw counter. H2 + H4. |
+| Q01, Q03, Q07 | Montage incomplet, paramètres instables / Partial mount, unstable settings | Échec injecté, contrôle des seuils et graine / Fault injection, threshold and seed checks. H4. Vérification du déploiement en attente / Deployment checks pending. |
+
+H3 · [UML](motion.puml) · [Conception](engineering.fr.md) · [Design](engineering.en.md). H5–H6 · [Recette / Qualification](results.md). Publication suspendue jusqu’à autorisation / Publication awaits approval.
+
 ## Périmètre / Scope
 
 Corrections, robustesse et qualification de l’existant uniquement. Toute nouvelle fonction attend une décision explicite.
@@ -184,3 +198,61 @@ Batch E measurements describe the engine before release documentation. Working a
 2. Examiner les objets retenus après une session longue et comparer le rendu complet si nécessaire / Inspect retained objects over longer sessions and compare full renderers if needed.
 3. Vérifier la CSP déployée et la publication des sources lors de la mise en ligne / Verify deployed CSP and corresponding sources on release.
 4. Recueillir une décision sur F11 et F14 avant tout nouvel effet / Obtain approval before adding effects or hints.
+
+## Alpha.3 · FP12 · AMDEC / FMEA
+
+| Risque / Risk | Prévention et contrôle / Mitigation and check |
+|---|---|
+| F46 · Réservé / Reserved | Évolution différée, hors FP12 / Deferred work outside FP12 |
+| F47 · Contact anticipé / Premature trigger | Cellules visibles et position des fragments / Visible cells and fragment positions |
+| F48 · Traversée manquée / Missed sweep | Segments continus dans les deux sens / Continuous segments both ways |
+| F49 · Redémarrage orbital / Repeated starts | Contact maintenu et tolérance de 96 ms / Sustained contact with 96 ms grace |
+| F50 · Trop de cibles / Excess targets | Une ou deux en progression directe / One or two driven targets |
+| F51 · Doublons / Duplicates | Exclusion des sources de la prise / Exclude captured sources |
+| F52 · Perte du nuage / Lost cloud | Progression locale et groupe stable / Local time and stable membership |
+| F53 · Déclenchement en pause / Unexpected paused input | Quatre modes testés / Four modes tested |
+| F54 · Charge / Load | Préfiltrage et niveau de détail / Broad phase and adaptive quality |
+| F55 · Permutation / Swap | Transfert à la pose visible avant et après le milieu / Visible handover on both sides |
+| F56 · Interférence / Interference | Q06 natif et Vue / Native and Vue Q06 |
+
+Cotation terrain à compléter. Absorption, influence directionnelle et collisions physiques différées. / Field scoring pending. Absorption, directional bias and physical collisions deferred.
+
+## Alpha.4 · FP13 · AMDEC / FMEA
+
+Cette évolution remplace l’exclusion globale F51 par une réservation individuelle. / Per-cell ownership supersedes the blanket exclusion in F51.
+
+| Risque / Risk | Maîtrise et preuve / Mitigation and evidence |
+|---|---|
+| F57 · Doublon / Duplicate | Masque et dessin exclusif par cellule / Mask and single draw per cell |
+| F58 · Logo complet prématuré / Early full logo | Plages assemblées testées pendant la restitution / Landed runs tested during return |
+| F59 · Source bloquée / Blocked source | Deux passages avant et après permutation / Repeated passes on either side of swap |
+| F60 · Fragment orphelin / Orphan | Nettoyage des retours et reprise en vol / Return cleanup and re-grab |
+| F61 · Mauvaise destination / Wrong destination | Verrouillage de l’ordre visible / Visible order held |
+| F62 · Saut à la réentrée / Re-entry jump | Origine courante et règles F18 / Current pose and F18 rules |
+| F63 · Case durablement vide / Stale hole | Libération individuelle et retour complet / Per-piece release and full rebuild |
+| F64 · Redimensionnement / Resize | Destination recalculée ou remontage contrôlé / Live destination or controlled remount |
+| F65 · Charge graphique / Rendering cost | Plages de cellules et qualification du site / Tile runs and site qualification |
+| F66 · Concurrence / Overlap | Priorité de la prise, masques locaux et Q06 / Capture priority, local masks and Q06 |
+
+Cotation terrain à compléter. Le dépôt volontaire et l’attraction magnétique restent différés. / Field scoring pending. Selective drop and magnetic attraction remain deferred.
+
+## Alpha.5 · FP14–15 · AMDEC / FMEA
+
+| Risque / Risk | Réponse et contrôle / Mitigation and check |
+|---|---|
+| F67 Retour trop rapide / Short flight | Minimum 987 ms, FP14 |
+| F68 Retour interminable / Long flight | Maximum 4181 ms, FP14 |
+| F69 Prise tardive / Late pickup | Pression immédiate / Immediate press |
+| F70 Prise trop large / Broad catch | Rayon distinct du groupe / Separate catch radius |
+| F71 Passage manqué / Miss | Segment balayé / Swept segment |
+| F72 Sortie / Escape | Centre borné au canevas / Centre clamped to canvas |
+| F73 Courbe excessive / Excessive curve | Déviation limitée / Bounded offset |
+| F74 Défilement / Scroll | Réservation révocable / Revocable touch reservation |
+| F75 Doublon / Duplicate | Identité unique et masque / Unique key and mask |
+| F76 Mauvaise cible / Wrong target | Cellule courante / Live destination |
+| F77 Gel du groupe / Group freeze | Horloges indépendantes / Independent clocks |
+| F78 Surcharge / Overhead | Profilage PN et gzip / PN profiling and gzip |
+| F79 Saut / Jump | Pose affichée et compensation / Displayed pose and compensation |
+| F80 Temps mort / Stall | Phases incluses et test de progression / Inclusive phases and progress test |
+
+I1–I6 · Recette locale dans [results.md](results.md). Cotation terrain et essai sur appareil physique à compléter. Absorption, score, collisions physiques et Studio restent différés. / Local evidence in results.md. Field scoring and physical device checks pending. Absorption, scoring, physical collisions and Studio remain deferred.

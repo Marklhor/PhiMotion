@@ -23,7 +23,7 @@ function checkSeries(source, prefix, count, digits) {
 }
 test("roadmap tracks every FMEA item and constraint", () => {
   const log = read("roadmap.md");
-  checkSeries(log, "F", 45, 2);
+  checkSeries(log, "F", 80, 2);
   checkSeries(log, "Q", 7, 2);
   assert.equal(new Set(log.match(/FC\d\d/g)).size, 40);
 });
@@ -40,10 +40,12 @@ test("historical register keeps the four decision series distinct", () => {
 for (const lang of ["fr", "en"])
   test(lang + " requirements match runtime settings and local evidence", () => {
     const spec = read("requirements." + lang + ".md");
-    assert.equal(Object.keys(MarklhorPreset).length, 46);
+    assert.equal(Object.keys(MarklhorPreset).length, 48);
     assert.equal(Object.keys(MarklhorPreset.performance).length, 11);
-    assert.match(spec, /46 .*performance.*11/);
-    checkSeries(spec, "FP", 11, 2);
+    assert.match(spec, /48 .*performance.*11/);
+    checkSeries(spec, "FP", 15, 2);
+    checkSeries(spec, "INV-R", 10, 2);
+    assert.equal(Object.keys(MarklhorPreset.fragmentReturn).length, 13);
     for (const [, link] of spec.matchAll(/\]\(([^)]+)\)/g))
       assert.ok(existsSync(new URL(link, docs)), link);
     const matrix =
@@ -55,9 +57,13 @@ for (const lang of ["fr", "en"])
       );
     checkSeries(matrix, "FC", 40, 2);
     function verify(key, value) {
-      if (key === "performance") {
+      if (
+        key === "fragmentReturn" ||
+        key === "performance" ||
+        key === "cloudInteraction"
+      ) {
         for (const [name, v] of Object.entries(value))
-          verify("performance." + name, v);
+          verify(key + "." + name, v);
         return;
       }
       const label = Array.isArray(value) ? value.join(" · ") : String(value);

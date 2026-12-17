@@ -1,5 +1,7 @@
 # PhiMotion 0.1 · Dossier de conception et de recette
 
+Auteur de PhiMotion — Marklhor
+
 [CdCF, CdCT et suivi AMDEC](requirements.fr.md) · [ADR / SEC / INV / NFR-DOC](PhiMotion-registre.md)
 
 [English](engineering.en.md) · [Accueil](../README.fr.md)
@@ -16,8 +18,8 @@ Un visiteur doit pouvoir lire les compétences sans jouer, puis découvrir qu'il
 |G1|Revenir sur A pendant son retour inverse le sens à progression inchangée.|
 |H3|Depuis la lecture collective, les autres icônes retournent pendant le jeu individuel. Le raccord de 240 ms conserve la pose de la cible pendant la reconstruction.|
 |I1, J1|Double appui pour suspendre ou reprendre. Seul le premier pointeur pilote le jeu.|
-|K3, T2|Tolérance de 4 px sur le site et de 10 px par défaut. Le défilement vertical est prioritaire pendant les 180 premières ms. Le navigateur peut réserver le défilement dès le contact. Le bouton cube arme le glissement libre avant le geste. Désactivé, le défilement vertical est prioritaire.|
-|L2, M3|L'icône tenue disparaît et laisse un petit tourbillon. La case reste sensible.|
+|K3, T2|Tolérance de 4 px sur le site, 10 px par défaut. En mode normal le défilement vertical prime avant la prise. Dans le nuage, dragMs protège les 180 premières ms. Le bouton cube arme le jeu libre avant le geste.|
+|L2, M3|Le maintien sur une icône reconstruit les textures visibles. La prise de fragments entretient leur orbite.|
 |N3, P3|Sculpture des fragments figés, influence du geste dans la zone haute pendant la capture.|
 |O1|Révision E. Retour individuel de 750 à 5 000 ms, rotation continue dans l’anneau et reprise sur place.|
 |Q3, Y3|Reprendre 377 ms après le dernier retour uniquement si la lecture est autorisée. Vue conserve l'intention pendant la navigation interne, jamais les coordonnées.|
@@ -64,3 +66,29 @@ Cours de conception logicielle sur les agrégats, le langage omniprésent, les p
 ## MarklhorPreset
 
 [MarklhorPreset & PerformanceDefaults](../src/domain.js) · [CdCF, CdCT et suivi AMDEC](requirements.fr.md)
+
+## Alpha.2 · Contrat d’intégration
+
+Chaque instance gère ses horloges, ses tableaux de progression, son stock et ses observateurs. Les événements initiaux déjà attribués à une rangée sont marqués dans un WeakSet qui ne conserve aucune référence forte. Le contrôleur décide de la disposition au moment d’une interruption. Le rendu consomme le pas de temps une seule fois. Aucun changement de la formule d’explosion ou d’étirement.
+
+Les propriétés explicites de performance priment sur les alias suspendFps et resumeFps. Le premier désigne le seuil de vigilance. Le second fixe une reprise absolue si hysteresisFps est absent. Les bornes individuelles restent contrôlées et le couple effectif doit être cohérent. La graine est capturée à la création. coastMs règle le freinage, la référence de 550 ms préserve l’amplitude du geste.
+
+Une erreur au montage déclenche le nettoyage avant propagation. Une exception dans onState désactive ce rappel pour cette instance et est signalée via reportError ou la console. L’hôte conserve la responsabilité du décodage, des limites de réserve, du repli HTML et des préférences de mouvement. Recréer l’instance si une source change sur le même élément image.
+
+## Alpha.3 · Transport et progression indépendante
+
+Le rendu fournit la case ajustée à chaque texture, ses cellules visibles et les centres des fragments. Cloud conserve les positions précédentes par prise. Il teste chaque segment contre les cases puis les cellules de la grille 5 × 5 élargies du rayon du cube. La détection est une approximation géométrique. Si le profil est indisponible, la boîte de l’image sert de repli. Aucun calcul de collision physique ni nouvelle lecture de pixels à chaque image.
+
+Le contrôleur accepte une ou deux cibles simultanées. Les traversées brèves suivent leur ordre de contact. Une absence inférieure à 96 ms entre deux fragments limite les redémarrages orbitaux. Une nouvelle cible effective peut remplacer une cible déjà quittée. Les retours restent indépendants de cette limite. L’horloge de fond est gelée pendant la prise. Seules les origines touchées avancent. Le lâcher réutilise le freinage normal. Les réglages sont validés et figés par instance. Seul le mode visibleCells est accepté. Le moteur générique conserve son comportement antérieur sauf activation explicite.
+
+## Alpha.4 · Appartenance par cellule
+
+Cloud associe un masque Uint32 à chaque texture, avec 25 bits utiles. La clé de chaque pièce est 25 × indice de texture + indice de cellule. Une table locale conserve la pose de la pièce et le temps de restitution. Chaque nouvelle prise remplace seulement les entrées concernées. Le dessin des fragments libres conserve les formules existantes. Le rendu assemblé utilise les plages de cellules revenues quand le masque est non nul.
+
+La restitution suit la destination recalculée par le rendu, avec une durée de 82 à 100 % de throwMs selon le rang orbital. Une nouvelle prise annule le retour précédent de la même pièce. La progression automatique ne peut pas permuter une texture engagée. Les commandes de remise à zéro et le démontage gardent leur priorité.
+
+## Alpha.5 · FP14 et FP15
+
+Le module Cloud calcule au lâcher la distance d à la pose courante et la diagonale D du canevas en pixels CSS. La durée nominale vaut 987 + 3194 × min(1, d/D)^0,75 en ms. La variation sinusoïdale par identifiant et angle d’or reste dans ±5 % avant bornage. Les 233 ms de départ et 377 ms de freinage encadrent une vitesse de progression constante. L’impulsion suit le geste amorti. Une courbure latérale et une rotation résiduelle individualisent les retours. La cible suit la scène, y compris sa pose suspendue.
+
+Le pointeur teste la distance au segment parcouru depuis la dernière image. Un appui initial teste la position présente seule. Chaque prise fixe les identifiants par distance dans la limite de grabCount ou touchGrabCount. Un geste vertical sous pan-y rend les pièces à leur trajet. Le masque et l’horloge de chaque pièce restent locaux. Avec fragmentReturn désactivé, la règle alpha.4 de throwMs reste en vigueur. L’activation de fragmentReturn seule ne déclenche aucun impact sur les icônes.

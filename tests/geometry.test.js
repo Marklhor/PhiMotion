@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Cloud } from "../src/cloud.js";
 import { render } from "../src/render.js";
 import { options, dragProgress } from "../src/domain.js";
 
@@ -48,15 +49,10 @@ for (const reverse of [0, 0.5, 1]) {
           dest = boxes[1 - id];
         assert.equal(w / h, home.w / home.h);
         assert.ok(w <= home.w && h <= home.h);
-        assert.equal(
-          x + w / 2,
-          (dest.x + dest.w / 2) * (1 - reverse) +
-            (home.x + home.w / 2) * reverse,
-        );
-        assert.equal(y + h / 2, 20);
-        if (reverse === 0) assert.ok(w <= dest.w && h <= dest.h);
-        if (reverse === 1)
-          assert.deepEqual([x, y, w, h], [home.x, home.y, home.w, home.h]);
+        assert.equal(x + w / 2, dest.x + dest.w / 2);
+        assert.equal(y + h / 2, dest.y + dest.h / 2);
+        const scale = Math.min(1, dest.w / home.w, dest.h / home.h);
+        assert.deepEqual([w, h], [home.w * scale, home.h * scale]);
       }
     },
   );
@@ -385,4 +381,68 @@ test("the five top tiles land together before the whole texture takes over", () 
       assert.ok(!draws.includes(5));
     }
   }
+});
+
+test("FP13 incomplete logo draws every available cell exactly once, then restores full texture", () => {
+  const config = options({ cloudInteraction: { enabled: true } }),
+    cloud = new Cloud(1, config);
+  const img = { naturalWidth: 100, naturalHeight: 100 };
+  cloud.bindTexture(0, img);
+  const holes = [0, 3, 7, 12, 24];
+  for (const id of holes) cloud.centers.set([180, 35], 2 * id);
+  cloud.begin({ x: 180, y: 35 }, false, true);
+  const scene = {
+    config,
+    cloud,
+    images: [img],
+    boxes: [{ x: 0, y: 0, w: 100, h: 100 }],
+    order: [0],
+    next: [0],
+    phase: 0,
+    reverse: 0,
+    mode: "auto",
+    origins: [{ finished: -500 }],
+    width: 300,
+    height: 180,
+    clock: 50,
+    delta: 16,
+    offsets: new Float32Array(50),
+    egg: { ids: new Set() },
+  };
+  let full = 0,
+    carried = 0;
+  const cells = new Uint8Array(25);
+  const ctx = new Proxy(
+    {
+      canvas: { width: 300, height: 180 },
+      translate() {
+        carried++;
+      },
+      drawImage(_img, ...args) {
+        if (args.length === 4) full++;
+        else if (args[7] === 20 && args[4] >= 0) {
+          for (let j = 0; j < args[6] / 20; j++)
+            cells[(args[5] / 20) * 5 + args[4] / 20 + j]++;
+        }
+      },
+    },
+    { get: (obj, key) => obj[key] ?? (() => {}) },
+  );
+  for (const dt of [0, 160, 110]) {
+    if (dt === 160) cloud.release();
+    cloud.tick(dt);
+    cells.fill(0);
+    carried = 0;
+    render(ctx, scene);
+    assert.equal(full, 0);
+    assert.equal(carried, 5);
+    assert.deepEqual(
+      [...cells],
+      Array.from({ length: 25 }, (_, i) => (holes.includes(i) ? 0 : 1)),
+    );
+  }
+  cloud.tick(180);
+  render(ctx, scene);
+  assert.equal(full, 1);
+  assert.equal(cloud.owned.size, 0);
 });

@@ -1,6 +1,8 @@
 # PhiMotion
 
-**0.1.0-alpha.1** · [English](README.md) · [MPL-2.0](LICENSE)
+Auteur de PhiMotion — Marklhor
+
+**0.1.0-alpha.5** · [English](README.md) · [MPL-2.0](LICENSE)
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 
@@ -57,6 +59,14 @@ Remplace les textes alternatifs par les vrais noms des images. L’exemple revie
 - Passe des objets de configuration simples du même environnement JavaScript ou sans prototype. Le premier démarrage est immédiat sauf si `autoplayDelayMs` est défini.
 - Le double appui bascule la lecture. La pause autorise encore le jeu local. `setInteractive(false)` coupe les gestes. `stop()` réassemble les images.
 
+- Un maintien reconstruit les textures visibles en 3 s. Couper les entrées conserve les voisins en pause. Une seule image reste interactive sans permutation automatique.
+
+## Contacts entre nuage et icônes
+
+Active le réglage `cloudInteraction: { enabled: true }` à la création pour jouer avec les cubes capturés. Leur passage décompose les icônes en lecture et en jeu libre. La pause classique reste protégée. Prévois une zone de prise au-dessus de la ligne avec `.pm-active.pm-cloud::before` positionné en absolu, de la hauteur du nuage.
+
+Tu peux repasser avec les cubes sur leur propre icône. Les pièces libres se dispersent et reviennent. Les cases des pièces en main restent transparentes jusqu’à leur restitution. En pause classique, le lâcher rend les cubes à leur pose suspendue.
+
 ## Dans le dépôt complet
 
 Exécute `node --test` avec Node.js 22 ou 26. Les tests du moteur ne demandent aucune installation de dépendances. Les mesures locales ne garantissent pas la cadence sur téléphone.
@@ -64,3 +74,5 @@ Exécute `node --test` avec Node.js 22 ou 26. Les tests du moteur ne demandent a
 [Conception et API](docs/engineering.fr.md) · [Exigences](docs/requirements.fr.md) · [UML](docs/PhiMotion-gestures.puml) · [Recette](docs/results.md) · [Feuille de route](docs/roadmap.md)
 
 [Modifications](CHANGELOG.md) · [Contribution](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Identité graphique](TRADEMARKS.md)
+
+Active `fragmentReturn: { enabled: true }` pour laisser de 987 à 4 181 ms aux cubes relâchés. Appuie sur un cube en retour ou maintiens le contact sur sa trajectoire au-dessus des icônes. Sur écran tactile avec défilement vertical, glisse horizontalement ou maintiens l’appui pour confirmer. Les cubes hors de portée continuent leur trajet.

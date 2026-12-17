@@ -1,0 +1,18 @@
+@startuml
+title FP19 · FC43 · Distribution
+actor Developer
+participant Git
+participant Builder
+participant Verifier
+Developer -> Builder : select HEAD and a fresh directory
+Builder -> Git : read commit and blobs
+Git --> Builder : versioned contents
+Builder -> Verifier : inventory, paths and bytes
+alt mismatch
+  Verifier --> Developer : error and stop
+else valid
+  Builder --> Developer : three archives, manifest and checksums
+  Developer -> Verifier : rebuild and compare
+  Verifier --> Developer : local result
+end
+@enduml

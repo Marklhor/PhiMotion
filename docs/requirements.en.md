@@ -2,7 +2,7 @@
 
 PhiMotion author — Marklhor
 
-[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [42 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
+[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [43 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
 
 [Alpha.6 · Rendering, recovery and qualification](qualification.en.md)
 
@@ -30,6 +30,7 @@ Play should let visitors recognise the effect of a gesture immediately and chang
 | FP16 Keep icons readable | FC41. Paint successfully before hiding originals. SVG fallback, bounded recovery and retained playback intent. | F81–88, Q06 |
 | FP17 Follow the automatic return | FC06, FC07, FC41. Option E. Apply 75% opacity halfway and a shared 18% height margin. Preserve FP11 and manual return. | F89–92 |
 | FP18 [Alpha.7 · Grip, pause and resume](continuity.en.md) | FC42. Keep the layout stable and let free cubes return during a grip. Isolate paused gestures. | F93–114, Q06 |
+| FP19 [Distribution](distribution.en.md) | FC43. Identify, integrate and verify a release offline. | F115–128 |
 
 ## Gravity field
 

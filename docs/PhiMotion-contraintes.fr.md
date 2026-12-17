@@ -68,6 +68,7 @@ Le CdCF exprime les résultats attendus. Le CdCT, les règles de contribution et
 | FC40 | Phasage et périmètre | Validé | Phase 1 moteur, Fibonacci Cubes, site et Markdown. Phase 2 Studio, documentation Web, référence générée, livres et démonstrations. | Observé | ADR-024 NFR-DOC-012 |
 | FC41 | Stabilité de l’hôte | Validé | Conserver les SVG jusqu’au succès. À la perte, libérer la prise et les caches. Seconde perte en moins de 30 s ou exception après montage, repli pour cette instance. | Recette locale, mobiles à qualifier | FP16 FP17 F81–92 Q06 |
 | FC42 | Continuité temporelle | Validé | Une boucle par instance. Verrouiller la permutation pendant la prise. En pause, conserver les poses indépendantes sans rattrapage. | Recette locale | FP18 F93–114 Q06 |
+| FC43 | Intégrité et traçabilité | Validé | Vérifier les fichiers, la version, le commit et le tag de publication. | [12 critères](distribution.fr.md) | FP19 F115–128 |
 
 ## Constats concrets et AMDEC complémentaire
 

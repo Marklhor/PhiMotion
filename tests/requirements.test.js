@@ -23,9 +23,9 @@ function checkSeries(source, prefix, count, digits) {
 }
 test("roadmap tracks every FMEA item and constraint", () => {
   const log = read("roadmap.md");
-  checkSeries(log, "F", 114, 2);
+  checkSeries(log, "F", 128, 2);
   checkSeries(log, "Q", 7, 2);
-  assert.equal(new Set(log.match(/FC\d\d/g)).size, 42);
+  assert.equal(new Set(log.match(/FC\d\d/g)).size, 43);
 });
 test("historical register keeps the four decision series distinct", () => {
   const register = read("PhiMotion-registre.md");
@@ -43,7 +43,7 @@ for (const lang of ["fr", "en"])
     assert.equal(Object.keys(MarklhorPreset).length, 48);
     assert.equal(Object.keys(MarklhorPreset.performance).length, 11);
     assert.match(spec, /48 .*performance.*11/);
-    checkSeries(spec, "FP", 18, 2);
+    checkSeries(spec, "FP", 19, 2);
     checkSeries(spec, "INV-R", 10, 2);
     assert.equal(Object.keys(MarklhorPreset.fragmentReturn).length, 13);
     for (const [, link] of spec.matchAll(/\]\(([^)]+)\)/g))
@@ -55,7 +55,7 @@ for (const lang of ["fr", "en"])
           ? "PhiMotion-contraintes.fr.md"
           : "PhiMotion-constraints.en.md",
       );
-    checkSeries(matrix, "FC", 42, 2);
+    checkSeries(matrix, "FC", 43, 2);
     function verify(key, value) {
       if (
         key === "fragmentReturn" ||
@@ -108,5 +108,16 @@ test("K10 links FP18 to FC42 and the state model in both languages", () => {
     assert.match(read(name + ".puml"), /^@startuml[\s\S]*FP18 · FC42[\s\S]*@enduml\s*$/);
     for (const [, link] of record.matchAll(/\]\(([^)#]+)/g))
       assert.ok(existsSync(new URL(link, docs)), link);
+  }
+});
+
+test("J11 bilingual release controls cover FC43 and FP19", () => {
+  for (const lang of ["fr", "en"]) {
+    const name = "distribution." + lang;
+    const record = read(name + ".md");
+    assert.ok(read("requirements." + lang + ".md").includes(name + ".md"));
+    checkSeries(record, "FC43-", 12, 2);
+    assert.ok(record.includes(name + ".puml"));
+    assert.match(read(name + ".puml"), /^@startuml[\s\S]*FP19 · FC43[\s\S]*@enduml\s*$/);
   }
 });

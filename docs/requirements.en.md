@@ -68,7 +68,7 @@ Visible tiles near contact lead. Travel phase controls the same curve both ways.
 | `spinScale` | 1 | 0–2 |
 | `rewardStrength` | 1 | 0–1 |
 
-Durations use ms, radii use CSS pixels, fragment counts are integers and other settings are dimensionless. Coasting is also capped at one third of returnMs. There are 48 top-level settings including performance with 11 keys. Explicit minReturnMs above returnMs is rejected. An omitted minimum is capped at returnMs. Effective fragmentStaggerMs is limited to 14% of durationMs.
+Durations use ms, radii use CSS pixels, fragment counts are integers and other settings are dimensionless. Coasting is also capped at one third of returnMs. There are 50 top-level settings including performance with 11 keys. Explicit minReturnMs above returnMs is rejected. An omitted minimum is capped at returnMs. Effective fragmentStaggerMs is limited to 14% of durationMs.
 
 ## Acceptance for batches B, C and D
 
@@ -165,3 +165,5 @@ PN enables fragmentReturn. CSS pixel radii extend the visible piece radius. Rele
 | INV-R08 | Texture locked during flight |
 | INV-R09 | Scroll or cancellation releases touch reservation |
 | INV-R10 | Per-instance state |
+
+fragmentPalette accepts null by default or four #RRGGBB colors in two light/dark pairs. Dominant hues alternate by slot. Fragments recover the source texture on landing.

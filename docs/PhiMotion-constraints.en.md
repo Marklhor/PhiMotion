@@ -93,13 +93,15 @@ Q01–Q07 supplement the earlier F01–F15 review. Occurrence has not been measu
 
 ## Configuration snapshot
 
-There are 46 top-level entries including performance with 11 properties. Settings are validated and frozen at creation. The site overrides tolerancePx to 4 and autoplayDelayMs to 3,000 on first start. setInteractive and setFreePlay exist. Generic setOptions and setTheme from earlier designs are not current APIs.
+There are 50 top-level entries including performance with 11 properties. Settings are validated and frozen at creation. The site overrides tolerancePx to 4 and autoplayDelayMs to 3,000 on first start. setInteractive and setFreePlay exist. Generic setOptions and setTheme from earlier designs are not current APIs.
 
 Update E · Public defaults include mouse/touch repulsion radii of 48/64 px, capture counts of 21/13, drag rate 0.65, coast cap 550 ms, individual launch of 1,400 ms and reward cooldown of 21,000 ms. Keep resource limits bounded. The 650 ms reset belongs to the site. The 5 × 5 layout is a Fibonacci Cubes invariant.
 
 | Key | Engine default |
 |---|---|
 | `interactive` | true |
+| `orderedCycle` | false |
+| `fragmentPalette` | null |
 | `durationMs` | 2584 |
 | `returnMs` | 5000 |
 | `reverseMs` | 3000 |
@@ -139,3 +141,5 @@ Update E · Public defaults include mouse/touch repulsion radii of 48/64 px, cap
 - Software design course and architecture chapters 11–13 and 21 informed the recommendations.
 - [MPL 2.0 sections 2.3 and 3](https://www.mozilla.org/en-US/MPL/2.0/) and [Mozilla FAQ Q16](https://www.mozilla.org/en-US/MPL/2.0/FAQ/#minified-js). When distributing covered minified JavaScript, explain how to obtain the corresponding source. Check the existing licence link and local source availability after deployment. Brand rights are separate. Optional brand documents are not treated as MPL requirements.
 - Local source review and simulations only. No full security audit, compliance certification, physical phone qualification or production changes in this review.
+
+fragmentPalette accepts null by default or four #RRGGBB colors in two light/dark pairs. Dominant hues alternate by slot. Fragments recover the source texture on landing.

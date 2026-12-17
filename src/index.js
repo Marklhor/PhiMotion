@@ -121,6 +121,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   };
   function shuffle() {
     const next = [...scene.order];
+    if (config.orderedCycle) {
+      scene.next = next;
+      return;
+    }
     const selected = ids.slice();
     for (let i = selected.length - 1; i > 0; i--) {
       const j = Math.floor(random(config.seed + cycle * count + i) * (i + 1));
@@ -196,8 +200,11 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       // Keep neighbouring fragments on the original side of the swap.
       const base = scene.base;
       for (const id of ids) {
-        const phase = cycleProgress(base.phase, id);
-        if (base.order[id] === scene.next[id] || phase === 0 || phase === 1)
+        const phase = cycleProgress(base.phase, id, config.orderedCycle ? count : 0);
+        if (
+          (!config.orderedCycle && base.order[id] === scene.next[id]) ||
+          phase === 0 || phase === 1
+        )
           base.touched.add(id);
       }
       if (base.touched.size === count) finishBase();
@@ -229,8 +236,8 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         const ms = finishContact(id);
         motion.rate[id] = -motion.progress[id] / ms;
       }
-    } else if (b.order[id] !== scene.next[id]) {
-      const phase = cycleProgress(b.phase, id);
+    } else if (config.orderedCycle || b.order[id] !== scene.next[id]) {
+      const phase = cycleProgress(b.phase, id, config.orderedCycle ? count : 0);
       const left =
         b.returnStart == null
           ? 1

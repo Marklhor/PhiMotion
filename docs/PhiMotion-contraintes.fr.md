@@ -93,13 +93,15 @@ Les références Q ci-dessous complètent les risques fonctionnels F01 à F15 de
 
 ## Configuration relevée
 
-La configuration actuelle expose 46 entrées de premier niveau, dont performance qui contient 11 propriétés. Les valeurs sont figées et validées à la création. Le site remplace tolerancePx par 4 et autoplayDelayMs par 3 000 au premier démarrage. setInteractive et setFreePlay existent. Les méthodes génériques setOptions et setTheme des anciennes maquettes ne figurent pas dans l’API actuelle.
+La configuration actuelle expose 50 entrées de premier niveau, dont performance qui contient 11 propriétés. Les valeurs sont figées et validées à la création. Le site remplace tolerancePx par 4 et autoplayDelayMs par 3 000 au premier démarrage. setInteractive et setFreePlay existent. Les méthodes génériques setOptions et setTheme des anciennes maquettes ne figurent pas dans l’API actuelle.
 
 Mise à jour E · Les réglages publics comprennent la répulsion souris/doigt de 48/64 px, la capture de 21/13 fragments, la vitesse relative de glissé de 0,65, la poursuite plafonnée à 550 ms par défaut, le départ individuel de 1 400 ms et la récupération de 21 000 ms. Les limites de ressources doivent rester bornées. L’appui de réinitialisation de 650 ms appartient au site. La grille 5 × 5 est un invariant de Fibonacci Cubes.
 
 | Clé | Défaut du moteur |
 |---|---|
 | `interactive` | true |
+| `orderedCycle` | false |
+| `fragmentPalette` | null |
 | `durationMs` | 2584 |
 | `returnMs` | 5000 |
 | `reverseMs` | 3000 |
@@ -139,3 +141,5 @@ Mise à jour E · Les réglages publics comprennent la répulsion souris/doigt d
 - Cours de conception logicielle et architecture, chapitres 11 à 13 et 21. Les chapitres sur la cohésion, les tests, les contextes et les ports éclairent les recommandations.
 - [MPL 2.0, sections 2.3 et 3](https://www.mozilla.org/en-US/MPL/2.0/) et [FAQ Mozilla, Q16](https://www.mozilla.org/en-US/MPL/2.0/FAQ/#minified-js). Lors de la distribution du JavaScript minifié couvert, informer les destinataires de la manière d’obtenir la source correspondante. Le site prévoit un lien de licence et des sources locales. Vérifier leur accessibilité après déploiement. La réserve des droits de marque est distincte du code. Les documents facultatifs de marque ne sont pas présentés comme des obligations de la MPL.
 - Contrôles sur fichiers et simulations locales. Ni audit de sécurité complet, ni certification de conformité, ni qualification physique sur téléphone. Aucun code de production changé pendant cette revue.
+
+fragmentPalette accepte null par défaut ou quatre couleurs #RRGGBB en deux paires clair/foncé. Les fragments alternent de dominante selon la case et retrouvent la texture source au retour.

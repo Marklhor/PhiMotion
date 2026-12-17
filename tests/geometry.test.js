@@ -525,3 +525,26 @@ test("J7 one surface per source, no reallocation across flights or source refres
   render(ctx, other);
   assert.equal(created, 2);
 });
+
+test("fragment colors are validated, isolated and retained at every detail level", () => {
+  const palette = ["#FA8A3C", "#C75B25", "#60BDF0", "#267AA8"];
+  const config = options({ fragmentPalette: palette });
+  assert.equal(options().fragmentPalette, null);
+  assert.ok(Object.isFrozen(config.fragmentPalette));
+  palette[0] = "invalid";
+  assert.equal(config.fragmentPalette[0], "#FA8A3C");
+  for (const fragmentPalette of [palette, [], Array(4), true, "#fff"])
+    assert.throws(() => options({ fragmentPalette }), TypeError);
+  for (let detail = 0; detail <= 4; detail++) {
+    const { scene, ctx } = movingIcon();
+    Object.assign(scene, { config, detail, active: -1, progress: [0.7] });
+    const paints = new Set();
+    ctx.fillRect = () => paints.add(ctx.fillStyle);
+    render(ctx, scene);
+    assert.ok(paints.has("#FA8A3C") && paints.has("#60BDF0"));
+    paints.clear();
+    scene.progress[0] = 0;
+    render(ctx, scene);
+    assert.equal(paints.size, 0);
+  }
+});

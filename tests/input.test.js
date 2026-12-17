@@ -1705,3 +1705,31 @@ test("FP18 Play during a paused grip unfreezes only the outstanding returns", ()
   assert.equal(positions.length, 0);
   engine.destroy();
 });
+
+test("L6 ordered cycles retain every slot and land in sequence despite reserve", () => {
+  const { engine, advance, assembled, fragments, send } =
+    fixture(true, { orderedCycle: true, seed: 17 }, 2, 5);
+  const original = ["0", "1", "2", "3", "4"];
+  advance(90);
+  assert.equal(fragments.size, 5);
+  const arrivals = [];
+  for (let frame = 0; frame < 235; frame++) {
+    advance(1);
+    assert.deepEqual(engine.getDisplayOrder(), original);
+    for (const id of assembled.values())
+      if (!arrivals.includes(id)) arrivals.push(id);
+  }
+  assert.deepEqual(arrivals, [0, 1, 2, 3, 4]);
+  advance(180);
+  engine.pause();
+  send("pointerdown", 28);
+  send("pointermove", 268);
+  send("pointerup", 268);
+  advance(450);
+  assert.equal(assembled.size, 5);
+  assert.deepEqual(engine.getDisplayOrder(), original);
+  engine.play();
+  advance(670);
+  assert.deepEqual(engine.getDisplayOrder(), original);
+  engine.destroy();
+});

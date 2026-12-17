@@ -310,3 +310,24 @@ Alpha.7 · K1–K10 · FC42 · [Français](continuity.fr.md) · [English](contin
 | F112 | Chevauchement dense / Dense overlap | Balayer 19 cases / Sweep 19 slots | tests/input.test.js |
 | F113 | Voisin déplacé / Moved neighbour | Comparer les poses / Compare poses | tests/input.test.js |
 | F114 | Relance au lâcher / Release restarts playback | Vérifier la pause / Assert paused | tests/input.test.js |
+
+## FP19
+
+Alpha.8 · J11.3–J11.12 · FC43 · [Français](distribution.fr.md) · [English](distribution.en.md)
+
+| AMDEC / FMEA | Risque / Risk | Contrôle / Control |
+|---|---|---|
+| F115 | Version différente / Wrong version | Comparer package.json et référence / Compare package.json and reference |
+| F116 | Mauvais tag / Wrong tag | Vérifier le commit ciblé / Verify target commit |
+| F117 | Archive incomplète / Missing file | Inventaire exact / Exact inventory |
+| F118 | Fichier étranger / Unexpected file | Refuser tout ajout / Reject extra paths |
+| F119 | Fins de ligne / Line endings | LF et objets Git / LF and Git blobs |
+| F120 | ZIP et TGZ divergents / Different packages | Comparer les huit fichiers / Compare eight files |
+| F121 | Reconstruction différente / Rebuild drift | Comparer les cinq sorties / Compare five outputs |
+| F122 | Référence altérée / Altered reference | Valider indépendamment le commit / Independently approve the commit |
+| F123 | Modification locale / Local edit | Contrôle de compilation PN / PN build check |
+| F124 | Échec ignoré / Ignored failure | Vérifier les deux tâches sur main / Check both jobs on main |
+| F125 | Publication involontaire / Accidental release | Workflow en lecture seule / Read-only workflow |
+| F126 | Divulgation / Disclosure | Revoir la liste et les contenus / Review inventory and contents |
+| F127 | Téléchargement divergent / Different download | Comparer les empreintes après publication / Compare digests after release |
+| F128 | Surcoût client / Client overhead | Comparer les modules et le paquet compilé / Compare modules and bundle |

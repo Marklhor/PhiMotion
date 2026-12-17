@@ -1,5 +1,10 @@
 # Journal des modifications / Changelog
 
+## 0.1.0-alpha.8 · J11 · Candidate locale / Local candidate
+
+- Fabrication hors ligne depuis Git. Vérification des deux ZIP, du TGZ et du manifeste. Rendu inchangé.
+- Offline builds from Git. Verify both ZIPs, the TGZ and the manifest. Rendering unchanged.
+
 ## 0.1.0-alpha.7 · K1–K10 · 2026-12-17
 
 - Pendant la prise, les cubes libres rentrent et les cases restent fixes. La pause protège les voisins en jeu libre.

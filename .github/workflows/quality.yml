@@ -37,3 +37,8 @@ jobs:
         run: |
           npm pack --offline --ignore-scripts --json --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pack.json"
           node scripts/verify-package.mjs "$RUNNER_TEMP"
+      - name: Check archive boundaries and reproduce all release files offline
+        run: |
+          python3 -B scripts/test_distribution.py
+          python3 -B scripts/distribution.py build "$RUNNER_TEMP/phimotion-dist"
+          python3 -B scripts/distribution.py verify "$RUNNER_TEMP/phimotion-dist"

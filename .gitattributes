@@ -6,3 +6,7 @@
 LICENSE text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
+*.puml text eol=lf
+*.py text eol=lf
+*.txt text eol=lf
+.gitignore text eol=lf

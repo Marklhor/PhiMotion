@@ -2,7 +2,7 @@
 
 Auteur de PhiMotion — Marklhor
 
-[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [42 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
+[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [43 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
 
 [Alpha.6 · Rendu, résilience et recette](qualification.fr.md)
 
@@ -30,6 +30,7 @@ Le plaisir recherché vient de la possibilité de faire un geste, d’en reconna
 | FP16 Garder les icônes lisibles | FC41. Premier dessin réussi avant masquage. Repli SVG et reprise bornée. Respecter le choix de lecture. | F81–88, Q06 |
 | FP17 Suivre le retour automatique | FC06, FC07, FC41. Proposition E. Opacité de 75 % à mi-course, marge commune de 18 % de la hauteur. Préserver FP11 et le retour manuel. | F89–92 |
 | FP18 [Alpha.7 · Prise, pause et reprise](continuity.fr.md) | FC42. Pendant la prise, conserver l’ordre et laisser rentrer les cubes libres. En pause, isoler les gestes. | F93–114, Q06 |
+| FP19 [Distribution](distribution.fr.md) | FC43. Identifier, intégrer et vérifier une version hors ligne. | F115–128 |
 
 ## Champ gravitationnel
 

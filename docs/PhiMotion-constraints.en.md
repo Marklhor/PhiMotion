@@ -68,6 +68,7 @@ Functional specifications describe outcomes. Technical specifications, developme
 | FC40 | Scope and phases | Approved | Phase 1 engine, Fibonacci Cubes, site and Markdown. Phase 2 Studio, Web documentation, generated reference, books and demos. | Observed | ADR-024 NFR-DOC-012 |
 | FC41 | Host stability | Approved | Keep SVGs until success. On loss release grip and caches. A second loss within 30 s or a drawing exception after mount parks this instance. | Local checks, mobile pending | FP16 FP17 F81–92 Q06 |
 | FC42 | Temporal continuity | Approved | One loop per instance. Lock swaps during transport. Preserve independent poses in pause without catch-up. | Local checks | FP18 F93–114 Q06 |
+| FC43 | Integrity and traceability | Approved | Check files, version, commit and release tag. | [12 checks](distribution.en.md) | FP19 F115–128 |
 
 ## Evidence and additional FMEA
 

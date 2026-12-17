@@ -1,5 +1,15 @@
 # PhiMotion · Recette locale / Local qualification
 
+## 0.1.0-alpha.8 · J11 · Candidate locale / Local candidate
+
+[Procédure](distribution.fr.md) · [Procedure](distribution.en.md) · [AMDEC / FMEA](roadmap.md#fp19)
+
+- J11.3–7 · Tests hors ligne des ZIP et du TGZ, chemins, doublons, liens, inventaire et contenu. La comparaison binaire concerne le même environnement de fabrication.
+- J11.3–7 · Offline ZIP and TGZ checks cover paths, duplicates, links, inventory and contents. Binary comparison assumes the same build environment.
+- J11.8 · PN conserve la référence publiée alpha.7. 134 tests réussis, Q06 dans les deux sens en natif et Vue. Module gzipSync de 18 517 octets. Les quatre sources de la candidate sont identiques.
+- J11.8 · PN retains the published alpha.7 reference. 134 tests passed, native and Vue Q06 both ways. gzipSync bundle size 18,517 bytes. All four candidate modules are identical.
+- J11.9–12 · Workflow en lecture seule, exécution distante en attente. / Read-only workflow, remote checks pending.
+
 ## 0.1.0-alpha.7 · K1–K10 · 2026-12-17
 
 [Continuité](continuity.fr.md) · [Continuity](continuity.en.md) · [AMDEC / FMEA](roadmap.md#fp18)

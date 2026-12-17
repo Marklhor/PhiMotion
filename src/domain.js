@@ -190,6 +190,7 @@ export const MarklhorPreset = Object.freeze({
   rewardStrength: 1,
   interactive: true,
   orderedCycle: false,
+  fragmentPalette: null,
   durationMs: 2584,
   returnMs: 5000,
   reverseMs: 3000,
@@ -271,16 +272,17 @@ export function options(input = {}) {
       result[k] = v;
       continue;
     }
-    if (k === "theme") {
+    if (k === "fragmentPalette" && v === null) continue;
+    if (k === "theme" || k === "fragmentPalette") {
+      const colors = Array.isArray(v) ? Array.from(v) : [];
       if (
-        !Array.isArray(v) ||
-        v.length !== 7 ||
-        !Array.from(v).every(
+        colors.length !== (k === "theme" ? 7 : 4) ||
+        !colors.every(
           (s) => typeof s === "string" && /^#[a-f0-9]{6}$/i.test(s),
         )
       )
         throw new TypeError(k);
-      result.theme = Object.freeze([...v]);
+      result[k] = Object.freeze(colors);
       continue;
     }
     if (k.endsWith("Count") && !Number.isInteger(v)) throw new RangeError(k);

@@ -40,9 +40,9 @@ test("historical register keeps the four decision series distinct", () => {
 for (const lang of ["fr", "en"])
   test(lang + " requirements match runtime settings and local evidence", () => {
     const spec = read("requirements." + lang + ".md");
-    assert.equal(Object.keys(MarklhorPreset).length, 49);
+    assert.equal(Object.keys(MarklhorPreset).length, 50);
     assert.equal(Object.keys(MarklhorPreset.performance).length, 11);
-    assert.match(spec, /49 .*performance.*11/);
+    assert.match(spec, /50 .*performance.*11/);
     checkSeries(spec, "FP", 19, 2);
     checkSeries(spec, "INV-R", 10, 2);
     assert.equal(Object.keys(MarklhorPreset.fragmentReturn).length, 13);

@@ -338,3 +338,10 @@ Alpha.8 · J11.3–J11.12 · FC43 · [Français](distribution.fr.md) · [English
 - L4–L6 · `orderedCycle` désactivé par défaut. Activé pour Fibonacci, il exclut la réserve, conserve les cases et échelonne les arrivées selon l’ordre du DOM. / Off by default. When enabled for Fibonacci it ignores the reserve, keeps slots fixed and staggers landings in DOM order.
 - L7–L9 · Jeu libre explicite, défilement vertical et zoom disponibles. Suspendre hors écran, détruire au démontage et en mouvement réduit. Vérifier Q06 dans les deux sens. / Explicit free play, vertical scrolling and zoom. Park offscreen and destroy on unmount or reduced motion. Check Q06 in both directions.
 - L10–L12 · [Recette / Checks](results.md). Garder la timeline et les effets supplémentaires des commandes pour plus tard. / Timeline and extra control effects remain deferred.
+
+## L13–L22 · Alpha.9 · Fibonacci
+
+- L13–L15 · Palette de quatre couleurs validée et figée, propre à chaque instance. / Validate and freeze four colors per instance.
+- L16–L18 · Risques de fragments noirs, de variation de couleur lors des changements de détail et de résidu à la pose. Conserver la dominante par case et fragment et restaurer le SVG. / Prevent dark fragments, LOD hue changes and landing artifacts with stable per-fragment hues and source restoration.
+- L19–L20 · Amplitude et durée réglées dans la scène Fibonacci du site. / Scope amplitude and timing to the host's Fibonacci scene.
+- L21–L22 · Vérifier les bords, les commandes, la réduction des animations et les trajectoires de la Home. / Check edges, controls, reduced motion and Home paths.

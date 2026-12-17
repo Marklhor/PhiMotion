@@ -2,6 +2,7 @@
 
 ## 0.1.0-alpha.9 · L · Candidate locale / Local candidate
 
+- Palette facultative par instance, y compris en détail réduit. / Optional per-instance palette at all detail levels.
 - Cycle ordonné facultatif sans permutation. Trajectoires de la Home conservées.
 - Optional ordered cycle without swaps. Existing default paths preserved.
 

@@ -81,6 +81,8 @@ function cube(
   light,
   profile,
   relief = 1,
+  hue = 0,
+  tint = 0,
 ) {
   if (alpha <= 0) return;
   const a = Math.cos(r),
@@ -108,7 +110,7 @@ function cube(
     if (normal < 0.005) continue;
     ctx.save();
     ctx.transform(ux, uy, vx, vy, ...p);
-    if (!j) {
+    if (!j && tint < 1) {
       const source = profile?.raster ?? img,
         sw = (source.naturalWidth ?? source.width) / 5,
         sh = (source.naturalHeight ?? source.height) / 5;
@@ -123,9 +125,12 @@ function cube(
         1,
         1,
       );
-    } else {
-      ctx.globalAlpha = alpha * relief;
-      ctx.fillStyle = base;
+    }
+    if (j || tint) {
+      ctx.globalAlpha = alpha * (j ? relief : tint);
+      ctx.fillStyle = tint
+        ? config.fragmentPalette[hue + (j % 2)]
+        : base;
       ctx.fillRect(0, 0, 1, 1);
       ctx.globalAlpha = alpha * relief * (1 - normal) * 0.3;
       ctx.fillStyle = "#000";
@@ -375,7 +380,7 @@ export function render(ctx, scene) {
         (mode === "manual" &&
           ((origin.launch != null && initial < 0.18) ||
             (busy && k !== active))));
-    const sheet = cached && lod < 4 ? sweepSheet(scene, img, profile) : null;
+    const sheet = cached && !config.fragmentPalette && lod < 4 ? sweepSheet(scene, img, profile) : null;
     for (let i = 0; i < 25; i++) {
       const j = k * 25 + i,
         tile = profile ? seed + i : j,
@@ -673,8 +678,11 @@ export function render(ctx, scene) {
       }
       const tw = (w * size) / 5,
         th = (h * size) / 5;
+      // Keep each fragment's hue stable across capture, return and LOD changes.
+      const tint = config.fragmentPalette ? smooth(clamp(u / 0.18)) : 0;
+      const hue = tint ? 2 * ((k + ((i * 13) % 25 < 9 ? 1 : 0)) % 2) : 0;
       // Inexpensive flat tiles preserve the exact texture at assembly.
-      if ((rebuild && lod >= 2) || lod === 4 || (!rebuild && u < 0.045)) {
+      if ((cached && config.fragmentPalette) || (rebuild && lod >= 2) || lod === 4 || (!rebuild && u < 0.045)) {
         if (alpha > 0) {
           const source = profile?.raster ?? img;
           const sw = (source.naturalWidth ?? source.width) / 5,
@@ -683,7 +691,7 @@ export function render(ctx, scene) {
           ctx.globalAlpha = alpha;
           ctx.translate(px, py);
           if (lod < 4) ctx.rotate(rotation * 0.36);
-          ctx.drawImage(
+          if (tint < 1) ctx.drawImage(
             source,
             col * sw,
             row * sh,
@@ -694,6 +702,11 @@ export function render(ctx, scene) {
             tw,
             th,
           );
+          if (tint) {
+            ctx.globalAlpha = alpha * tint;
+            ctx.fillStyle = config.fragmentPalette[hue];
+            ctx.fillRect(-tw / 2, -th / 2, tw, th);
+          }
           ctx.restore();
         }
         continue;
@@ -734,6 +747,8 @@ export function render(ctx, scene) {
         lod === 0 ? force * 0.3 : 0,
         profile,
         rebuild ? smooth(clamp(u / 0.24)) : 1,
+        hue,
+        tint,
       );
     }
     if (landed) {

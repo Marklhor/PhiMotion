@@ -4,6 +4,8 @@
 
 16 December 2026 · Review of current work · [Français](PhiMotion-contraintes.fr.md) · [Reference register](PhiMotion-registre.md)
 
+[Alpha.6 · Rendering, recovery and qualification](qualification.en.md)
+
 ## How to read this document
 
 Visitors should be able to improvise and repeat a gesture. This motivates reproducibility, continuity checks and separation of playback from interaction. Licensing, security, quality and maintainability apply across host applications.
@@ -29,9 +31,9 @@ Functional specifications describe outcomes. Technical specifications, developme
 | FC03 | Scrolling and zoom | Approved | Keep vertical scroll and zoom. Test free play on two phones. | To test | ADR-013 INV-017 |
 | FC04 | Reduced motion | Retained | Keep skills available without motion. Toggle the preference during a hold and verify fallback. | Partial | ADR-023 SEC-020 |
 | FC05 | Playback intent | Approved | Pause survives navigation and degradation. Keep local manipulation separate from frozen progress. F03. | Gap | ADR-023 INV-011 |
-| FC06 | Geometry and identity | Approved | 5 × 5 for Fibonacci Cubes. No lift, ghosting, stretching or duplicates. Verify swaps and resize. | Partial | INV-001 INV-002 INV-003 INV-006 INV-007 INV-008 INV-009 INV-018 |
+| FC06 | Geometry and identity | Approved | 5 × 5 for Fibonacci Cubes. No lift, ghosting, logo distortion or duplicates. Verify swaps and resize. | Partial | INV-001 INV-002 INV-003 INV-006 INV-007 INV-008 INV-009 INV-018 |
 | FC07 | Adaptive detail | Approved | 50 fps guides detail. Preserve input and document emergency parking. Measure textured workloads. | Partial | ADR-011 ADR-012 |
-| FC08 | Engine budget | Approved | 15 kB gzip target, review at 20 kB. Exclude images and Vue. Local module measured at 11,920 gzip bytes. | Observed | ADR-025 |
+| FC08 | Engine budget | Approved | 15 kB gzip target, review at 20 kB. Exclude images and Vue. Alpha.6 PN after E, 18,552 gzip bytes. | Observed | ADR-025 |
 | FC09 | Vue independence | Approved | Engine works with a plain JS host. No Vue, router or site domain imports. | Observed | ADR-001 ADR-003 |
 | FC10 | Customisation | Approved | Customise an effect per instance without editing source or neighbours. See FC25–28. | Partial | ADR-014 ADR-015 ADR-016 |
 | FC11 | Resource efficiency | Retained | No idle or hidden rendering loop. Measure CPU, memory and power on physical devices. | To test | INV-016 ADR-027 |
@@ -64,6 +66,8 @@ Functional specifications describe outcomes. Technical specifications, developme
 | FC38 | Architecture and UML | Approved | Maintain UML 2 sources, ADRs and gesture arbitration rules alongside code. Update UC-018 and pause states. | Gap | ADR-020 ADR-026 |
 | FC39 | Rendering qualification | Retained | Compare Canvas 2D and WebGL 2 with equivalent textures, quality and gestures on hardware. Report measurements and limits. | To test | ADR-009 ADR-010 |
 | FC40 | Scope and phases | Approved | Phase 1 engine, Fibonacci Cubes, site and Markdown. Phase 2 Studio, Web documentation, generated reference, books and demos. | Observed | ADR-024 NFR-DOC-012 |
+| FC41 | Host stability | Approved | Keep SVGs until success. On loss release grip and caches. A second loss within 30 s or a drawing exception after mount parks this instance. | Local checks, mobile pending | FP16 FP17 F81–92 Q06 |
+| FC42 | Temporal continuity | Approved | One loop per instance. Lock swaps during transport. Preserve independent poses in pause without catch-up. | Local checks | FP18 F93–114 Q06 |
 
 ## Evidence and additional FMEA
 

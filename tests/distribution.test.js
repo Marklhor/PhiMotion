@@ -8,6 +8,25 @@ import { options } from "../src/domain.js";
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
 
+test("package and bilingual documentation credit the engine author", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.author, "Marklhor");
+  assert.ok(!Object.hasOwn(pkg, "autor"));
+  for (const [lang, guide, label] of [
+    ["fr", "README.fr.md", "Auteur de PhiMotion"],
+    ["en", "README.md", "PhiMotion author"],
+  ]) {
+    for (const file of [
+      guide,
+      "TRADEMARKS.md",
+      "docs/engineering." + lang + ".md",
+      "docs/requirements." + lang + ".md",
+    ]) {
+      assert.ok(read(file).includes(label + " — " + pkg.author), file);
+    }
+  }
+});
+
 test("release guides agree on the package version and link to local policies", () => {
   const { version } = JSON.parse(read("package.json"));
   const guides = ["README.md", "README.fr.md"];

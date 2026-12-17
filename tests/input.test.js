@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPhiMotion } from "../src/index.js";
@@ -8,6 +9,7 @@ function fixture(
   settings = {},
   reserveCount = 0,
   count = 4,
+  hooks = {},
 ) {
   const positions = [];
   let draws = 0;
@@ -65,6 +67,9 @@ function fixture(
         translate(x, y) {
           if (el === display) positions.push(x, y);
         },
+        set filter(value) {
+          if (el === display) hooks.filter?.(value);
+        },
         drawImage(img, ...args) {
           // A cached sheet and the flat crops on screen share one texture.
           if (el !== display) {
@@ -89,7 +94,7 @@ function fixture(
   };
   const handlers = {};
   const root = {
-    append: noop,
+    append: hooks.append ?? noop,
     classList: { add: noop, remove: noop },
     setPointerCapture: noop,
     addEventListener: (name, fn) => (handlers[name] = fn),
@@ -121,11 +126,9 @@ function fixture(
       frame = null;
     },
   });
-  const engine = createPhiMotion(root, {
-    tolerancePx: 4,
-    interactive,
-    ...settings,
-  });
+  const input = { tolerancePx: 4, interactive, ...settings };
+  hooks.prepare?.(root);
+  const engine = createPhiMotion(root, input, hooks.onState);
   const advance = (count, ms = 16) => {
     for (let i = 0; i < count; i++) {
       const fn = frame;
@@ -153,6 +156,7 @@ function fixture(
     });
   };
   return {
+    input,
     advance,
     send,
     assembled,
@@ -333,6 +337,8 @@ test("interactive can be toggled while paused, hovering or dragging", () => {
   advance(15);
   assert.equal(fragments.size, 4);
   engine.setInteractive(false);
+  assert.equal(fragments.size, 4);
+  advance(390);
   assert.equal(fragments.size, 0);
   assert.equal(engine.getState(), "paused");
   engine.setInteractive(true);
@@ -340,7 +346,7 @@ test("interactive can be toggled while paused, hovering or dragging", () => {
   send("pointermove", 208);
   engine.setInteractive(false);
   send("pointerup", 208);
-  advance(12);
+  advance(390);
   assert.equal(fragments.size, 0);
   engine.play();
   advance(32);
@@ -593,7 +599,7 @@ for (const stage of [100, 210]) {
 }
 for (const stage of [100, 210]) {
   test(
-    "paused free play settles untouched fragments after partial sweeps at frame " +
+    "paused free play preserves untouched fragments after partial sweeps at frame " +
       stage,
     () => {
       const { send, advance, engine, assembled, fragments } = fixture();
@@ -610,6 +616,10 @@ for (const stage of [100, 210]) {
       }
       advance(450);
       assert.equal(engine.getState(), "paused");
+      assert.equal(assembled.size, 3);
+      assert.equal(fragments.size, 1);
+      engine.play();
+      advance(315);
       assert.equal(assembled.size, 4);
       assert.equal(new Set(assembled.values()).size, 4);
       assert.equal(fragments.size, 0);
@@ -649,9 +659,12 @@ test("free play returns a paused cloud after a grab without sweeping icons", () 
   assert.ok(fragments.size > 0);
   send("pointerup", x + 8, [], "mouse", -4);
   advance(390);
-  assert.equal(assembled.size, 4);
-  assert.equal(fragments.size, 0);
+  assert.equal(assembled.size, 3);
+  assert.equal(fragments.size, 1);
   assert.equal(engine.getState(), "paused");
+  engine.play();
+  advance(315);
+  assert.equal(assembled.size, 4);
   engine.destroy();
 });
 test("F37 a stationary long touch animates held fragments while playback is paused", async () => {
@@ -816,4 +829,879 @@ test("Q01 destroyed engines ignore late commands", () => {
   advance(10);
   assert.equal(draws(), count);
   assert.equal(engine.getState(), state);
+});
+
+test("H1 alpha.1 explosion and stretch coordinates at eleven checkpoints", () => {
+  const { engine, send, advance, positions } = fixture(true, { seed: 17 });
+  engine.pause();
+  advance(2);
+  send("pointermove", 28);
+  const samples = [];
+  for (let i = 0; i < 355; i++) {
+    if (i === 74) send("pointerleave", -8);
+    advance(1);
+    if ([6, 19, 45, 73, 89, 101, 132, 180, 216, 287, 354].includes(i))
+      samples.push(positions.map((v) => Math.round(v * 100)));
+  }
+  engine.destroy();
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(samples)).digest("hex"),
+    "6c55e96436afddc392996c6b2e8aad17b1e4330601e0e242ceb0eb5ea523ec1b",
+  );
+});
+test("H2 disabling input preserves a frozen neighbour", () => {
+  const { engine, send, advance, fragments, positions } = fixture(
+    true,
+    { seed: 17 },
+    2,
+  );
+  advance(70);
+  engine.pause();
+  advance(2);
+  send("pointermove", 208);
+  advance(12);
+  send("pointerleave", 256);
+  advance(380);
+  const before = positions.slice();
+  assert.equal(fragments.size, 1);
+  engine.setInteractive(false);
+  advance(3);
+  assert.deepEqual(positions, before);
+  engine.setInteractive(true);
+  engine.play();
+  advance(350);
+  assert.equal(engine.getState(), "playing");
+  engine.destroy();
+});
+test("H2 outside vertical pan cannot sweep the row on release", () => {
+  for (const x of [28, 88, 148, 208]) {
+    const { engine, send, advance, fragments } = fixture();
+    engine.pause();
+    advance(2);
+    send("doc-pointerdown", x, [], "touch", -120);
+    send("doc-pointerup", x, [], "touch", 110);
+    advance(20);
+    assert.equal(fragments.size, 0);
+    engine.destroy();
+  }
+});
+for (const reserve of [0, 2])
+  for (const frames of [70, 162, 165, 250, 390, 575]) {
+    test(
+      "H2 reverse preserves visible identities " + reserve + "/" + frames,
+      () => {
+        const { engine, advance, assembled, fragments } = fixture(
+          true,
+          { seed: 17 },
+          reserve,
+        );
+        advance(frames);
+        engine.pause();
+        advance(1);
+        const before = engine.getDisplayOrder();
+        engine.reverse();
+        for (let i = 0; i < 20; i++) {
+          advance(10);
+          assert.deepEqual(engine.getDisplayOrder(), before);
+        }
+        engine.release();
+        advance(2);
+        assert.deepEqual(engine.getDisplayOrder(), before);
+        assert.equal(fragments.size, 0);
+        assert.deepEqual(
+          [...assembled].sort(([a], [b]) => a - b).map(([, id]) => String(id)),
+          before,
+        );
+        engine.play();
+        for (let i = 0; i < 20; i++) {
+          advance(40);
+          assert.equal(new Set(engine.getDisplayOrder()).size, 4);
+        }
+        engine.destroy();
+      },
+    );
+  }
+test("H2 overload parks the visible layout, then recovers", () => {
+  const { engine, advance, fragments } = fixture(
+    true,
+    { seed: 17, durationMs: 10000 },
+    2,
+  );
+  advance(700);
+  const before = engine.getDisplayOrder();
+  advance(35, 100);
+  assert.equal(engine.getPerformance().autoplaySuspended, true);
+  assert.deepEqual(engine.getDisplayOrder(), before);
+  assert.equal(fragments.size, 0);
+  advance(300);
+  assert.equal(engine.getPerformance().autoplaySuspended, false);
+  engine.destroy();
+});
+test("H4 singleton parks with input still live", () => {
+  const { engine, send, advance, fragments, draws } = fixture(
+    true,
+    { durationMs: 160 },
+    2,
+    1,
+  );
+  advance(3);
+  const n = draws();
+  advance(100);
+  assert.equal(draws(), n);
+  send("pointermove", 28);
+  advance(20);
+  assert.equal(fragments.size, 1);
+  engine.destroy();
+});
+test("H4 empty cloud stays asleep", () => {
+  const { engine, send, advance, draws } = fixture(true, {}, 0, 19);
+  engine.pause();
+  advance(3);
+  const n = draws();
+  send("doc-pointermove", 20, [], "mouse", -40);
+  advance(600);
+  assert.equal(draws(), n);
+  engine.destroy();
+});
+
+test("H4 failed mount unwinds observers, labels, canvas and listeners", () => {
+  let disconnected = 0,
+    removed = 0,
+    signal,
+    images;
+  assert.throws(
+    () =>
+      fixture(true, {}, 0, 4, {
+        append(el) {
+          el.remove = () => removed++;
+        },
+        prepare(root) {
+          images = root.querySelectorAll("img:not([data-pm-reserve])");
+          root.addEventListener = (_name, _fn, options) => {
+            signal = options.signal;
+          };
+          globalThis.ResizeObserver = globalThis.IntersectionObserver = class {
+            observe() {
+              throw Error("observe failed");
+            }
+            disconnect() {
+              disconnected++;
+            }
+          };
+        },
+      }),
+    /observe failed/,
+  );
+  assert.equal(disconnected, 2);
+  assert.equal(removed, 1);
+  assert.ok(signal.aborted);
+  assert.ok(images.every((img) => !("aria-label" in img)));
+  const { engine } = fixture();
+  engine.destroy();
+});
+test("H4 failed host callback is reported once, animation and cleanup remain live", () => {
+  const reports = [],
+    previous = globalThis.reportError;
+  try {
+    globalThis.reportError = (e) => reports.push(e.message);
+    const { engine, advance, fragments } = fixture(true, {}, 0, 4, {
+      onState() {
+        throw Error("broken host");
+      },
+    });
+    engine.pause();
+    engine.play();
+    advance(68);
+    assert.ok(fragments.size);
+    engine.destroy();
+    assert.deepEqual(reports, ["broken host"]);
+  } finally {
+    if (previous === undefined) delete globalThis.reportError;
+    else globalThis.reportError = previous;
+  }
+});
+test("H4 removing the supplied seed after mount cannot change reserve draws", () => {
+  const original = Math.random;
+  try {
+    Math.random = () => {
+      throw Error("seeded draw called Math.random");
+    };
+    const { input, engine, advance } = fixture(
+      true,
+      { durationMs: 160, seed: 42 },
+      5,
+    );
+    delete input.seed;
+    for (let i = 0; i < 20; i++) {
+      advance(20);
+      assert.equal(new Set(engine.getDisplayOrder()).size, 4);
+    }
+    engine.destroy();
+  } finally {
+    Math.random = original;
+  }
+});
+test("H2 partial reverse after a swap keeps the selected texture while paused", () => {
+  const { engine, advance, send } = fixture(true, { seed: 17 }, 2);
+  advance(240);
+  engine.pause();
+  advance(2);
+  const order = engine.getDisplayOrder();
+  send("pointermove", 28);
+  advance(9);
+  send("pointerleave", -8);
+  advance(6);
+  engine.reverse();
+  advance(118);
+  engine.release();
+  advance(4);
+  assert.deepEqual(engine.getDisplayOrder(), order);
+  engine.reverse();
+  advance(210);
+  engine.release();
+  advance(2);
+  assert.deepEqual(engine.getDisplayOrder(), order);
+  engine.destroy();
+});
+
+test("H5 the final brightness pulse fades completely before idle pause", () => {
+  let last,
+    peak = 0;
+  const { engine, send, advance, draws } = fixture(true, { seed: 17 }, 0, 4, {
+    filter(value) {
+      last = Number(value.slice(11, -1));
+      peak = Math.max(peak, last);
+    },
+  });
+  engine.pause();
+  advance(2);
+  send("pointermove", 28);
+  advance(74);
+  send("pointerleave", -8);
+  advance(400);
+  assert.ok(peak > 1.05);
+  assert.ok(last < 1.005);
+  const before = draws();
+  advance(100);
+  assert.equal(draws(), before);
+  engine.destroy();
+});
+test("H3 same-clock resize does not move repelled fragments twice", () => {
+  let resize;
+  const { engine, send, advance, positions } = fixture(
+    true,
+    { seed: 17 },
+    0,
+    4,
+    {
+      prepare() {
+        globalThis.ResizeObserver = class {
+          constructor(fn) {
+            resize = fn;
+          }
+          observe() {}
+          disconnect() {}
+        };
+      },
+    },
+  );
+  advance(74);
+  engine.pause();
+  advance(2);
+  assert.ok(positions.length);
+  send("doc-pointermove", positions[0] + 2, [], "mouse", positions[1] - 60);
+  advance(5);
+  const before = positions.slice();
+  resize();
+  resize();
+  assert.deepEqual(positions, before);
+  engine.destroy();
+});
+
+for (const [play, free, react] of [
+  [true, false, true],
+  [true, true, true],
+  [false, false, false],
+  [false, true, true],
+]) {
+  test("FP12 held cloud playback=" + play + " free=" + free, () => {
+    const { engine, send, positions, advance, fragments, assembled } = fixture(
+      true,
+      { cloudInteraction: { enabled: true }, seed: 17 },
+      2,
+      7,
+    );
+    advance(75);
+    if (!play) engine.pause();
+    engine.setFreePlay(free);
+    advance(2);
+    const order = engine.getDisplayOrder();
+    const x = positions[0];
+    send("pointerdown", x, [], "mouse", -4);
+    send("pointermove", x + 8, [], "mouse", -4);
+    advance(10);
+    send("pointermove", 28);
+    advance(75);
+    const hit = () => [...fragments].some((i) => i.alt === 0);
+    assert.equal(hit(), react);
+    advance(240);
+    assert.equal(hit(), react);
+    assert.deepEqual(engine.getDisplayOrder(), order);
+    send("pointermove", 330, [], "mouse", -52);
+    advance(400);
+    assert.ok(!hit());
+    assert.ok([...assembled.values()].includes(0));
+    assert.ok(fragments.size > 0);
+    send("pointerup", 330, [], "mouse", -52);
+    advance(400);
+    assert.equal(engine.getState(), play ? "playing" : "paused");
+    if (!play && free) assert.equal(fragments.size, 1);
+    engine.destroy();
+  });
+}
+test("FP12 a held touch can return to a recovering icon without restarting playback", async () => {
+  const { engine, send, positions, advance, fragments } = fixture(
+    true,
+    { cloudInteraction: { enabled: true }, seed: 17 },
+    2,
+    7,
+  );
+  advance(75);
+  engine.pause();
+  engine.setFreePlay(true);
+  advance(2);
+  const x = positions[0];
+  send("pointerdown", x, [], "touch", -4);
+  await new Promise((r) => setTimeout(r, 530));
+  send("pointermove", 28, [], "touch", 26);
+  advance(80);
+  const hit = () => [...fragments].some((i) => i.alt === 0);
+  assert.ok(hit());
+  send("pointermove", 320, [], "touch", -55);
+  advance(55);
+  assert.ok(hit());
+  send("pointermove", 28, [], "touch", 26);
+  advance(120);
+  assert.ok(hit());
+  send("pointerup", 28, [], "touch", 26);
+  advance(405);
+  assert.ok(!hit());
+  assert.equal(fragments.size, 1);
+  assert.equal(engine.getState(), "paused");
+  engine.destroy();
+});
+
+for (const frame of [70, 220])
+  test(
+    "FP12 a partial neighbour returns during transport across swap " + frame,
+    () => {
+      const { engine, send, positions, advance, fragments, assembled } =
+        fixture(
+          true,
+          { cloudInteraction: { enabled: true }, grabCount: 1, seed: 17 },
+          2,
+          7,
+        );
+      advance(frame);
+      const order = engine.getDisplayOrder(),
+        x = positions[0];
+      assert.equal(fragments.size, 2);
+      send("pointerdown", x, [], "mouse", -4);
+      send("pointermove", x + 8, [], "mouse", -4);
+      advance(10);
+      send("pointermove", 388);
+      advance(260);
+      send("pointermove", 208);
+      advance(240);
+      send("pointermove", 28, [], "mouse", -55);
+      advance(410);
+      assert.deepEqual(engine.getDisplayOrder(), order);
+      assert.equal(fragments.size, 1);
+      assert.equal(assembled.size, 6);
+      engine.setInteractive(false);
+      advance(390);
+      assert.equal(new Set(engine.getDisplayOrder()).size, 7);
+      engine.destroy();
+    },
+  );
+test("FP12 pause and release during transport cannot strand indirect fragments", () => {
+  const { engine, send, positions, advance, fragments } = fixture(
+    true,
+    { cloudInteraction: { enabled: true }, seed: 17 },
+    2,
+    7,
+  );
+  advance(75);
+  const x = positions[0];
+  send("pointerdown", x, [], "mouse", -4);
+  send("pointermove", x + 8, [], "mouse", -4);
+  advance(10);
+  send("pointermove", 28);
+  advance(80);
+  const hit = () => [...fragments].some((i) => i.alt === 0);
+  assert.ok(hit());
+  engine.pause();
+  advance(4);
+  send("pointerup", 28);
+  advance(420);
+  assert.ok(!hit());
+  assert.equal(engine.getState(), "paused");
+  engine.destroy();
+});
+
+test("FP12 a stationary orbit respects the configured target cap after transient returns", () => {
+  for (const maxAffectedIcons of [1, 2]) {
+    const { engine, send, positions, advance, fragments } = fixture(
+      true,
+      { cloudInteraction: { enabled: true, maxAffectedIcons }, seed: 17 },
+      2,
+      7,
+    );
+    advance(75);
+    const sources = new Set(fragments);
+    const x = positions[0];
+    send("pointerdown", x, [], "mouse", -4);
+    send("pointermove", x + 8, [], "mouse", -4);
+    advance(10);
+    send("pointermove", 58);
+    advance(470);
+    assert.equal(
+      [...fragments].filter((img) => !sources.has(img)).length,
+      maxAffectedIcons,
+    );
+    engine.stop();
+    advance(2);
+    assert.equal(fragments.size, 0);
+    engine.destroy();
+  }
+});
+
+for (const frame of [70, 220])
+  test(
+    "FP13 own icon can burst twice with one held cell across swap " + frame,
+    () => {
+      const { engine, send, positions, advance, fragments, assembled } =
+        fixture(
+          true,
+          { cloudInteraction: { enabled: true }, grabCount: 1, seed: 17 },
+          2,
+          7,
+        );
+      advance(frame);
+      engine.pause();
+      engine.setFreePlay(true);
+      advance(1);
+      const order = engine.getDisplayOrder();
+      const x = positions[0];
+      send("pointerdown", x, [], "mouse", -4);
+      send("pointermove", x + 8, [], "mouse", -4);
+      advance(10);
+      let completeBurst;
+      for (let n = 0; n < 2; n++) {
+        send("pointermove", frame === 70 ? 208 : 388);
+        advance(300);
+        completeBurst ??= positions.length;
+        assert.equal(positions.length, completeBurst);
+        send("pointermove", 28, [], "mouse", -55);
+        advance(410);
+        assert.equal(positions.length, completeBurst - 2 * 24);
+        assert.equal(assembled.size, 5);
+        assert.deepEqual(engine.getDisplayOrder(), order);
+      }
+      send("pointerup", 28, [], "mouse", -55);
+      advance(4);
+      assert.equal(assembled.size, 5);
+      advance(425);
+      assert.equal(engine.getState(), "paused");
+      assert.equal(assembled.size, 6);
+      assert.equal(fragments.size, 1);
+      engine.play();
+      advance(315);
+      assert.equal(fragments.size, 0);
+      assert.equal(assembled.size, 7);
+      assert.deepEqual(engine.getDisplayOrder(), order);
+      assert.equal(engine.getState(), "playing");
+      engine.destroy();
+    },
+  );
+test("FP13 ordinary pause restores the suspended pose after an enabled capture", () => {
+  const { engine, send, positions, advance } = fixture(
+    true,
+    { cloudInteraction: { enabled: true }, seed: 17 },
+    2,
+    7,
+  );
+  advance(70);
+  engine.pause();
+  advance(3);
+  const before = positions.slice(),
+    x = before[0];
+  send("pointerdown", x, [], "mouse", -4);
+  send("pointermove", x + 8, [], "mouse", -4);
+  advance(10);
+  send("pointermove", 208);
+  advance(100);
+  send("pointerup", 208);
+  advance(160);
+  assert.deepEqual(positions, before);
+  engine.destroy();
+});
+
+function returningCell() {
+  const f = fixture(
+    true,
+    {
+      seed: 17,
+      grabCount: 1,
+      cloudInteraction: { enabled: true },
+      fragmentReturn: { enabled: true },
+    },
+    2,
+    7,
+  );
+  const { engine, send, positions, advance } = f;
+  advance(70);
+  engine.pause();
+  engine.setFreePlay(true);
+  advance(1);
+  const x = positions[0];
+  send("pointerdown", x, [], "mouse", -4);
+  send("pointermove", x + 8, [], "mouse", -4);
+  advance(10);
+  send("pointermove", 30, [], "mouse", -42);
+  advance(410);
+  send("pointerup", 30, [], "mouse", -42);
+  advance(20);
+  return f;
+}
+for (const type of ["mouse", "touch", "waiting"])
+  test("FP15 precise interception before the old hold timer, " + type, () => {
+    const { engine, send, positions, advance, assembled } = returningCell();
+    const pointer = type === "waiting" ? "mouse" : type;
+    const x = type === "waiting" ? 112 : positions[0],
+      y = type === "waiting" ? -29 : positions[1] - 60;
+    send("pointerdown", x, [], pointer, y);
+    if (type === "waiting") advance(55);
+    send("pointermove", 320, [], pointer, y);
+    advance(340);
+    assert.ok(positions[0] > 270 && positions[1] < 60);
+    send("pointerup", 320, [], pointer, y);
+    advance(490);
+    assert.equal(positions.length, 50);
+    assert.equal(assembled.size, 6);
+    const frozen = positions.slice();
+    advance(90);
+    assert.deepEqual(positions, frozen);
+    assert.equal(engine.getState(), "paused");
+    engine.destroy();
+  });
+for (const event of ["pointercancel", "pointermove", "pointerup"])
+  test("FP15 provisional touch yields without relaunch on " + event, () => {
+    const { engine, send, positions, advance, assembled } = returningCell();
+    const [x, y] = positions;
+    send("pointerdown", x, [], "touch", y - 60);
+    advance(4);
+    assert.ok(Math.abs(positions[0] - x) < 0.001);
+    send(event, x, [], "touch", event === "pointermove" ? y - 30 : y - 60);
+    advance(1);
+    assert.ok(positions[0] > x && positions[0] < x + 3);
+    advance(490);
+    assert.equal(positions.length, 50);
+    assert.equal(assembled.size, 6);
+    const frozen = positions.slice();
+    advance(90);
+    assert.deepEqual(positions, frozen);
+    engine.destroy();
+  });
+
+for (const play of [false, true])
+  test("FP15 second flight retains playback intent, playing=" + play, () => {
+    const { engine, send, positions, advance } = fixture(
+      true,
+      {
+        seed: 17,
+        grabCount: 1,
+        cloudInteraction: { enabled: true },
+        fragmentReturn: { enabled: true },
+      },
+      2,
+      7,
+    );
+    advance(70);
+    if (!play) engine.pause();
+    advance(3);
+    const before = positions.slice(),
+      x = before[0];
+    send("pointerdown", x, [], "mouse", -4);
+    send("pointermove", x + 8, [], "mouse", -4);
+    advance(10);
+    send("pointermove", 30, [], "mouse", -42);
+    advance(50);
+    send("pointerup", 30, [], "mouse", -42);
+    advance(25);
+    const [cx, cy] = positions;
+    send("pointerdown", cx, [], "mouse", cy - 60);
+    send("pointermove", 325, [], "mouse", -36);
+    advance(310);
+    assert.ok(positions[0] > 300 && positions[1] < 40);
+    send("pointerup", 325, [], "mouse", -36);
+    advance(550);
+    assert.equal(engine.getState(), play ? "playing" : "paused");
+    if (!play) assert.deepEqual(positions, before);
+    else {
+      const current = positions.slice();
+      advance(5);
+      assert.notDeepEqual(positions, current);
+    }
+    engine.destroy();
+  });
+
+function recoveryScene(settings = {}) {
+  let canvas,
+    fail = false,
+    paints = 0,
+    removed = 0;
+  const classes = new Set(),
+    handlers = {};
+  const api = fixture(true, settings, 0, 4, {
+    prepare(root) {
+      root.classList = {
+        add: (...keys) => keys.forEach((k) => classes.add(k)),
+        remove: (...keys) => keys.forEach((k) => classes.delete(k)),
+      };
+      const factory = document.createElement;
+      document.createElement = () => {
+        const el = factory();
+        if (!canvas) {
+          canvas = el;
+          el.addEventListener = (name, fn) => (handlers[name] = fn);
+          el.remove = () => removed++;
+          const ctx = el.getContext("2d"),
+            original = ctx.drawImage;
+          ctx.drawImage = (...args) => {
+            if (!paints) assert.ok(!classes.has("pm-active"));
+            if (fail) throw Error("simulated failure");
+            paints++;
+            original(...args);
+          };
+        }
+        return el;
+      };
+    },
+  });
+  return {
+    ...api,
+    canvas,
+    classes,
+    lose: () => handlers.contextlost(),
+    restore: () => handlers.contextrestored(),
+    fail: () => (fail = true),
+    paints: () => paints,
+    removed: () => removed,
+  };
+}
+test("J7 first paint precedes activation, recovery preserves pause, second loss parks", () => {
+  const f = recoveryScene();
+  assert.ok(f.paints() > 0 && f.classes.has("pm-active"));
+  f.engine.pause();
+  f.engine.setFreePlay(true);
+  f.send("pointerdown", 28);
+  f.send("pointermove", 180);
+  f.advance(8);
+  f.lose();
+  assert.ok(f.canvas.hidden && f.classes.has("pm-lost"));
+  f.restore();
+  assert.equal(f.engine.getState(), "paused");
+  assert.ok(!f.canvas.hidden && !f.classes.has("pm-lost"));
+  f.lose();
+  const count = f.paints();
+  f.restore();
+  f.engine.play();
+  f.advance(30);
+  assert.equal(f.paints(), count);
+  assert.ok(f.canvas.hidden);
+  f.engine.destroy();
+  assert.equal(f.removed(), 1);
+  assert.equal(f.classes.size, 0);
+});
+test("J7 a late restoration after destroy cannot restart a canvas", () => {
+  const f = recoveryScene();
+  f.lose();
+  const count = f.paints();
+  f.engine.destroy();
+  f.restore();
+  f.advance(2);
+  assert.equal(f.paints(), count);
+  assert.equal(f.classes.size, 0);
+});
+test("J7 draw failure preserves native fallback without retry loop", () => {
+  const f = recoveryScene();
+  const warn = console.warn;
+  let warnings = 0;
+  try {
+    console.warn = () => warnings++;
+    f.fail();
+    f.advance(10);
+    f.restore();
+    f.advance(4);
+    assert.equal(warnings, 1);
+    assert.ok(f.canvas.hidden && f.classes.has("pm-lost"));
+  } finally {
+    console.warn = warn;
+    f.engine.destroy();
+  }
+});
+test("J7 loss window expires without permanently disabling playback", () => {
+  const original = globalThis.performance;
+  let time = 50;
+  try {
+    globalThis.performance = { now: () => time };
+    const f = recoveryScene();
+    f.lose();
+    f.restore();
+    time += 30001;
+    f.lose();
+    f.restore();
+    assert.ok(!f.canvas.hidden);
+    assert.equal(f.engine.getState(), "playing");
+    f.engine.destroy();
+  } finally {
+    globalThis.performance = original;
+  }
+});
+
+test("J7 a failed first frame never hides native images", () => {
+  let activated = false,
+    removed = false;
+  assert.throws(
+    () =>
+      fixture(true, {}, 0, 4, {
+        prepare(root) {
+          root.classList.add = (name) => {
+            if (name === "pm-active") activated = true;
+          };
+        },
+        append(el) {
+          el.remove = () => (removed = true);
+          el.getContext("2d").drawImage = () => {
+            throw Error("first frame");
+          };
+        },
+      }),
+    /first frame/,
+  );
+  assert.equal(activated, false);
+  assert.equal(removed, true);
+});
+test("J7 a missing 2D context never mounts a surface", () => {
+  let appended = false;
+  assert.throws(
+    () =>
+      fixture(true, {}, 0, 4, {
+        prepare() {
+          document.createElement = () => ({ getContext: () => null });
+        },
+        append() {
+          appended = true;
+        },
+      }),
+    /Missing canvas/,
+  );
+  assert.equal(appended, false);
+});
+test("J7 context status protects playback even before the loss event", () => {
+  const f = recoveryScene();
+  const ctx = f.canvas.getContext("2d");
+  ctx.isContextLost = () => true;
+  f.advance(2);
+  assert.ok(f.canvas.hidden);
+  f.lose();
+  ctx.isContextLost = () => false;
+  f.restore();
+  f.advance(3);
+  assert.equal(f.canvas.hidden, false);
+  assert.equal(f.engine.getState(), "playing");
+  f.engine.destroy();
+});
+
+for (const frame of [70, 220])
+  test("FP18 independent fragments land during a long grip " + frame, () => {
+    const { engine, send, positions, advance, fragments, assembled } =
+      fixture(
+        true,
+        {
+          seed: 17,
+          grabCount: 1,
+          cloudInteraction: { enabled: true },
+          fragmentReturn: { enabled: true },
+        },
+        2,
+        7,
+      );
+    advance(frame);
+    const order = engine.getDisplayOrder(), x = positions[0];
+    assert.equal(fragments.size, 2);
+    send("pointerdown", x, [], "mouse", -4);
+    send("pointermove", x + 8, [], "mouse", -4);
+    advance(10);
+    send("pointermove", 30, [], "mouse", -42);
+    advance(2100);
+    assert.deepEqual(engine.getDisplayOrder(), order);
+    assert.equal(assembled.size, 6);
+    assert.equal(fragments.size, 1);
+    engine.destroy();
+  });
+
+for (const pointer of ["mouse", "touch"])
+  test("FP18 both edges survive repeated 19-icon sweeps " + pointer, () => {
+    const { engine, send, advance, assembled, fragments } =
+      fixture(true, { seed: 17 }, 2, 19);
+    engine.pause();
+    engine.setFreePlay(true);
+    advance(2);
+    const order = engine.getDisplayOrder();
+    for (const [from, to] of [[28, 1108], [1108, 28]]) {
+      send("pointerdown", from, [], pointer);
+      send("pointermove", to, [], pointer);
+      send("pointerup", to, [], pointer);
+      advance(10);
+      assert.equal(fragments.size, 19);
+    }
+    advance(450);
+    assert.equal(assembled.size, 19);
+    assert.equal(fragments.size, 0);
+    engine.play();
+    advance(3);
+    assert.deepEqual(engine.getDisplayOrder(), order);
+    assert.equal(assembled.size, 19);
+    engine.destroy();
+  });
+
+test("FP18 Play during a paused grip unfreezes only the outstanding returns", () => {
+  const { engine, send, positions, advance, assembled } = fixture(
+    true,
+    { seed: 17, grabCount: 1, fragmentReturn: { enabled: true } },
+    2,
+    7,
+  );
+  advance(70);
+  engine.pause();
+  advance(2);
+  const x = positions[0], order = engine.getDisplayOrder();
+  send("pointerdown", x, [], "mouse", -4);
+  send("pointermove", x + 8, [], "mouse", -4);
+  advance(10);
+  send("pointermove", 30, [], "mouse", -42);
+  advance(400);
+  assert.equal(assembled.size, 5);
+  engine.play();
+  advance(500);
+  assert.equal(assembled.size, 6);
+  assert.deepEqual(engine.getDisplayOrder(), order);
+  send("pointerup", 30, [], "mouse", -42);
+  engine.pause();
+  advance(450);
+  assert.equal(assembled.size, 7);
+  assert.equal(positions.length, 0);
+  engine.destroy();
 });

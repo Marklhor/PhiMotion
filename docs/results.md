@@ -1,3 +1,164 @@
+# PhiMotion · Recette locale / Local qualification
+
+## 0.1.0-alpha.7 · K1–K10 · 2026-12-17
+
+[Continuité](continuity.fr.md) · [Continuity](continuity.en.md) · [AMDEC / FMEA](roadmap.md#fp18)
+
+| Contrôle / Check | Résultat local / Local result |
+|---|---|
+| Moteur / Engine | 175/175 · node --test |
+| Site PN · copie isolée / isolated snapshot | 129/129 · build · test:motion · Q06 natif et Vue, deux sens / native and Vue both ways |
+| Prise / Grip | 1 cellule, 7 icônes, 2 en réserve, 2100 × 16 ms. Cases complètes avant / après correction · Complete slots before / after fix · 5 → 6 |
+| Balayage / Sweep | 19 cases, deux sens, souris et tactile simulé / slots, both directions, mouse and emulated touch |
+| Alpha.6 → alpha.7 | Chrome Canvas logiciel / software · DPR 1 & 2 · 355 images manuelles + 550 automatiques par densité / manual + automatic frames per density · 0 écart de commandes suivies / logged command differences · 0 écart sur les échantillons de pixels / sampled pixel differences |
+| Intégration / Integration | 320–1440 px · 7–19 cases sur une ligne / slots on one row · 40 SVG · 475 dessins de fragments au pic / peak tile draws · p95 17 ms · 0 violation CSP observée / observed |
+| 100 navigations / route changes | 47 documents · 1484 nœuds / nodes · 65 écouteurs / listeners · tas JS / heap 4 597 120 → 5 086 480 octets / bytes |
+| Module de production / Production chunk | 46 232 octets / bytes · gzipSync 18 517 · cible / target 15 Ko · vigilance / watch 20 Ko |
+
+Chrome 159, essai complémentaire sur la version intermédiaire avant le dernier ajustement de Pause pendant la prise. Quatre fenêtres de 45 s, lecture puis deux pauses puis lecture. 59,93 à 60 images/s en lecture, aucun dessin de fragment détecté en pause au repos. Intervalle maximal 66,7 ms. Les mesures mémoire et la durée ne permettent pas d’exclure une fuite lente ou une récidive de R-J9-01.
+
+Chrome 159, additional run on the intermediate build before the final pause-during-grip adjustment. Four 45 s windows, playing, paused twice, then playing. 59.93–60 fps during playback, no tile draws detected at paused idle. Maximum interval 66.7 ms. Memory samples and duration cannot rule out a slow leak or recurrence of R-J9-01.
+
+## 0.1.0-alpha.6 · J7–J10
+
+[Résultats et limites](qualification.fr.md) · [Results and limits](qualification.en.md)
+
+## 0.1.0-alpha.5 · Historique / Historical record
+
+17 décembre 2026 · Marklhor · MPL-2.0 · Candidate locale sans tag / Untagged local candidate
+
+## Français
+
+- I1 et I3 · Les archives extraites des alpha.4 et alpha.5 produisent 12 images PNG identiques sur le geste de référence dans Chrome à horloge contrôlée. Dix vues distinctes et retour à l’état initial. La comparaison couvre l’explosion et l’étirement hors transport.
+- I2 · Le site PN active fragmentReturn. Durée de 987 à 4 181 ms de simulation, selon la distance et la pièce. Les phases de 233 et 377 ms sont incluses. Le moteur générique conserve par défaut la restitution historique.
+- I4 · Dans une scène de sept icônes en pause avec jeu libre, sept cubes JavaScript sont relâchés. Une nouvelle prise après 688 ms en récupère deux à la souris et quatre au tactile émulé. Les autres poursuivent leur retour. À la fin, sept textures assemblées et aucun fragment. Sous pan-y, le geste vertical a fait défiler la page de 65 px. Les simulations couvrent aussi l’attente sur la trajectoire, 50 reprises, la déviation pendant la réservation, la pause classique et la reprise de lecture.
+- I5 · 159 tests moteur réussis sous Node 26 et 101 tests du site. Couverture des lignes, branches et fonctions de 96,67 %, 91,58 % et 92,55 %. Q06 dans les deux sens en natif et sous Vue. Une rangée aux sept largeurs de 320 à 1 440 px. Mouvement réduit, récupération simulée du contexte et repli HTML contrôlés. Aucune violation de la politique de sécurité locale observée.
+- Module de 45 382 octets, gzip Node de 18 187 octets (+1 236), gzip Vite de 18,32 ko et Brotli de 16 521 octets. Dépassement de la cible de 2 187 octets et marge de 1 813 octets avant le seuil de vigilance.
+- Sur 19 icônes, jusqu’à 475 dessins de fragments, 60 i/s en qualité ultra, intervalles p50 de 16,7 ms et p95 de 16,9 ms. Sur 100 changements de route, les trois relevés indiquent 66 écouteurs, 664 nœuds et 22 documents. Mémoire JS après collecte de 4 478 532, 4 896 308 puis 4 922 404 octets. Cette série ne suffit pas pour statuer sur l’endurance.
+- I6 · Documentation bilingue, FP14–15, INV-R01–10, AMDEC F67–80 et UML. La validation sur appareil physique, le ressenti du joueur, Node 22 et les contrôles distants restent ouverts. Aucune publication.
+
+## English
+
+I1–I3 · All 12 reference PNGs from the extracted alpha.4 and alpha.5 packages matched in fixed-clock Chrome, including the burst and stretch outside transport. Ten distinct frames and full return to rest. PN enables the optional 987–4,181 ms flight including its 233 and 377 ms phases.
+
+I4 · In paused free play, a new press after 688 ms caught two of seven JavaScript pieces with the mouse and four with emulated touch. The other pieces continued home. All seven icons assembled with zero remaining fragments. Vertical panning scrolled by 65 px. Simulations include waiting on the path, 50 re-grabs, touch cancellation, ordinary pause and resumed playback.
+
+I5–I6 · 159 engine tests on Node 26 and 101 site tests passed. Line, branch and function coverage reached 96.67%, 91.58% and 92.55%. Bidirectional native and Vue Q06 checks passed. Seven widths from 320 to 1,440 px retained one row. Reduced motion, simulated context recovery and HTML fallback checked. No observed local CSP violations. Compiled module 45,382 bytes, Node gzip 18,187 (+1,236), Vite gzip 18.32 kB, Brotli 16,521. Target exceeded by 2,187 bytes with 1,813 bytes remaining to the warning level. Local 19-icon run reached 475 tile draws and 60 fps with 16.7/16.9 ms median/p95 frame intervals. Across 100 route changes three readings showed stable counts of 66 listeners, 664 nodes and 22 documents. Post-GC JS heap rose from 4,478,532 to 4,922,404 bytes. Longer endurance, hardware touch, play feel, Node 22 and remote checks remain open. No publication.
+
+---
+
+# PhiMotion 0.1.0-alpha.4 · Recette locale / Local qualification
+
+17 décembre 2026 · Marklhor · MPL-2.0 · Candidate locale sans tag / Untagged local candidate
+
+## Français
+
+FP13 remplace la protection de la source entière. En lecture et en jeu libre, le nuage peut déclencher une nouvelle décomposition de sa propre icône. Chaque pièce tenue ou en restitution reste exclue du dessin assemblé. La pause classique conserve la pose de départ. Le site PN utilise le réglage cloudInteraction.enabled déjà présent en alpha.3.
+
+- 146 tests du moteur réussis sous Node 26. Couverture de 96,45 % des lignes, 91,15 % des branches et 92,70 % des fonctions. Les 97 tests du site passent également.
+- Contrôles sur les cellules absentes, cinq emplacements transparents, la reprise en vol, plusieurs textures, le nettoyage et les passages successifs avant et après permutation. Le scénario de pause classique retrouve ses coordonnées suspendues.
+- En Chrome sur sept images locales avec horloge contrôlée, la souris puis un appui tactile émulé ont transporté sept pièces de JavaScript. Deux passages ont déclenché les départs. Les 18 pièces disponibles sont revenues entre les passages. Après libération, les sept images sont complètes. L’essai tactile synchronise les événements du navigateur avant chaque avance de simulation.
+- Les douze images du geste de référence sont identiques au pixel près entre les paquets alpha.3 et alpha.4 extraits, option activée. La référence numérique à onze instants est également respectée.
+- Compilation du site en copie isolée, Q06 dans les deux sens en natif et sous Vue, sept largeurs de 320 à 1 440 px sur une seule rangée, mouvement réduit, contexte simulé et repli HTML contrôlés. Aucune violation de la CSP locale de contrôle observée.
+- Module de 41 585 octets. Gzip Node de 16 951 octets (+469), Brotli de 15 425 octets et gzip Vite de 17,06 ko. Écart de +1 951 octets avec la cible et marge de 3 049 octets avant le seuil de vigilance.
+- Qualification locale sur 19 images, jusqu’à 475 dessins de fragments, qualité ultra à 60 i/s, p50 de 16,7 ms et p95 de 17,1 ms. Sur 100 changements de route, les trois relevés indiquent 66 écouteurs, 664 nœuds et 22 documents. Mémoire JS après collecte de 4 436 552, 4 865 532 et 4 902 716 octets. Le nombre d’écouteurs observé est supérieur aux 61 de la précédente recette et stable sur cette série. Ces données seules ne permettent pas de conclure sur l’endurance.
+
+Restent hors de cette recette les téléphones physiques, l’évaluation humaine du jeu, Node 22 et les contrôles distants. La restitution rejoint la pose courante de la cellule. Lors d’un changement de capacité, le site recrée la scène assemblée. Le dépôt volontaire et l’attraction magnétique sont différés.
+
+## English
+
+FP13 supersedes whole-source protection. During playback and free play the cloud can trigger its own icon. Held and returning pieces remain excluded from assembled drawing. Ordinary pause preserves the original suspended pose. The PN site uses the existing alpha.3 cloudInteraction.enabled setting.
+
+- Node 26 passed 146 engine tests with 96.45% line, 91.15% branch and 92.70% function coverage. All 97 site tests passed.
+- Checks cover missing cells, five transparent slots, mid-return re-grab, multiple textures, cleanup, repeated passes before and after a swap, and restored coordinates in ordinary pause.
+- Chrome with seven local images and controlled time tested mouse and emulated touch transport of seven JavaScript pieces. Two passes triggered bursts and the 18 available cells returned between passes. Release restored all seven images. Touch events were dispatched before advancing simulated time.
+- Twelve reference frames matched pixel for pixel between unpacked alpha.3 and alpha.4 packages with contact enabled. The eleven numerical checkpoints also matched.
+- The isolated build, native and Vue Q06 checks in both directions, seven widths from 320 to 1,440 px on one row, reduced motion, simulated context recovery and HTML fallback passed. No local test CSP violations were observed.
+- Dynamic module size was 41,585 bytes, Node gzip 16,951 (+469), Brotli 15,425 and Vite gzip 17.06 kB. Node gzip exceeded the target by 1,951 bytes and remained 3,049 bytes below the warning threshold.
+- On 19 images with up to 475 fragment draws, the test machine reported Ultra at 60 fps, p50 16.7 ms and p95 17.1 ms. Across 100 route changes all three samples recorded 66 listeners, 664 nodes and 22 documents. Collected JS heap was 4,436,552, 4,865,532 and 4,902,716 bytes. Listener count exceeded the previous 61 but remained stable within this run. Longer monitoring remains useful.
+
+Physical devices, subjective game feel, Node 22 and remote checks remain outside this run. Pieces return to their current cell pose. Capacity changes remount an assembled scene. Selective drop and magnetic attraction remain deferred.
+
+---
+
+# PhiMotion 0.1.0-alpha.3 · Recette locale / Local qualification
+
+17 décembre 2026 · Marklhor · MPL-2.0 · Candidate locale sans tag / Untagged local candidate
+
+## Français
+
+FP12 ajoute les contacts indirects de la proposition E. Le moteur générique conserve cette option désactivée. Le site PN l’active en lecture et en jeu libre, y compris pendant une pause avec jeu libre. En pause classique, la prise laisse les autres icônes intactes. Les icônes sources restent protégées tant que leurs cubes sont tenus. La prise conserve sa composition. Les nouveaux fragments suivent leur propre trajectoire.
+
+- 139 tests du moteur sous Node 26 et 97 tests du site réussis. Couverture du moteur de 96,33 % des lignes, 90,98 % des branches et 92,66 % des fonctions.
+- Tests ciblés sur les quatre modes, le maintien tactile simulé, la reprise des retours, la limite de une ou deux cibles, les cellules transparentes, les traversées rapides dans les deux sens, la pause en cours de transport, la permutation et l’arrêt.
+- Comparaison Chrome des deux paquets extraits avec l’option active en alpha.3. Les douze images du geste de référence sont identiques à l’alpha.2, y compris l’explosion, l’étirement et le retour. Le contrôle numérique à onze instants de l’alpha.1 reste valide.
+- Essai de prise à la souris en Chrome sur sept images locales avec horloge contrôlée. Dans les trois modes actifs, la cible se fragmente puis se reforme avant le lâcher. En pause classique elle reste intacte. Aucune erreur de page relevée pendant cet essai.
+- Compilation du site en copie isolée et Q06 réussies dans les deux sens, en natif et sous Vue. Une rangée aux sept largeurs contrôlées de 320 à 1 440 px. Repli HTML, réduction des mouvements et restauration simulée du contexte vérifiés. Aucune violation de la CSP locale de contrôle observée.
+- Qualification graphique du site sur 19 images, jusqu’à 475 dessins de fragments, qualité ultra à 60 i/s, p50 de 16,7 ms et p95 de 17 ms. Cette mesure ne garantit pas la cadence d’une prise sur téléphone.
+- Module dynamique de 40 234 octets. Gzip Node de 16 482 octets, Brotli de 15 024 octets et gzip Vite de 16,59 ko. Évolution gzip Node de +1 095 octets par rapport à l’alpha.2. Dépassement de la cible de 1 482 octets et marge de 3 518 octets avant le seuil de vigilance.
+- Cent changements de route. Trois relevés à 61 écouteurs, mémoire JS après collecte de 4 456 000, 4 791 240 et 4 890 880 octets. Une observation plus longue reste utile.
+
+La zone de contact utilise des cellules 5 × 5 et une enveloppe géométrique des cubes. Le délai de 96 ms limite les redémarrages entre deux passages orbitaux. Les effets d’absorption et l’influence directionnelle sont différés. Il reste à qualifier les sensations de jeu et le toucher sur téléphones physiques. Les essais ne couvrent pas les vérifications distantes ni Node 22.
+
+## English
+
+FP12 adds proposal E, with contact disabled by default in the generic engine. The PN site enables contact during playback and free play, including paused free play. Ordinary pause protects neighbours. Held fragments retain their membership and source icons are protected.
+
+- 139 engine tests on Node 26 and 97 site tests passed. Engine coverage reached 96.33% of lines, 90.98% of branches and 92.66% of functions.
+- Checks cover all four modes, simulated touch hold, re-entry, one and two targets, transparent cells, rapid crossings in both directions, mid-grab pause, texture swaps and stop.
+- Comparing the two unpacked packages in Chrome with contact enabled in alpha.3 produced identical pixels for all twelve alpha.2 reference frames, including burst, stretch and recovery. The eleven alpha.1 coordinate checkpoints still pass.
+- A Chrome mouse grab on seven local images with a controlled clock triggered breakup and recovery before release in all three active modes. Ordinary pause preserved the target. No page errors were observed in that test.
+- The isolated site build and bidirectional Q06 checks passed with both native and Vue instances. Seven widths from 320 to 1,440 px retained one row. HTML fallback, reduced motion and simulated context restoration passed with no observed local test CSP violations.
+- The 19-image site check reported up to 475 fragment draws at Ultra, 60 fps, p50 16.7 ms and p95 17 ms. This does not predict phone performance during capture.
+- Dynamic module size was 40,234 bytes, 16,482 bytes Node gzip, 15,024 bytes Brotli and 16.59 kB Vite gzip. Node gzip increased 1,095 bytes over alpha.2, exceeding the target by 1,482 bytes with 3,518 bytes left before the warning threshold.
+- Three samples across 100 route changes showed 61 listeners each. Collected JS heap was 4,456,000, 4,791,240 and 4,890,880 bytes. Longer monitoring remains useful.
+
+Contact approximates the fragment footprint against a 5 × 5 mask. A 96 ms grace period bridges orbital gaps. Absorption and directional bias remain deferred. Human game feel, physical touch devices, remote checks and Node 22 remain unverified.
+
+---
+
+# PhiMotion 0.1.0-alpha.2 · Recette locale / Local qualification
+
+17 décembre 2026 · Marklhor · MPL-2.0 · Candidate locale sans tag ni publication / Untagged local candidate
+
+## Français
+
+Les lots H1 à H6 couvrent la continuité des gestes, la réserve, la robustesse, l’intégration et la préparation hors ligne. Les fonctionnalités futures restent à valider. Les archives de l’alpha.1 restent inchangées.
+
+| Contrôle | Constat |
+|---|---|
+| Moteur JavaScript avec Node 26.15.0 | 128 tests réussis. Couverture des lignes 95,94 %, branches 90,21 %, fonctions 92,26 %. |
+| Site PN dans une copie isolée | 97 tests réussis dans 18 fichiers, compilation de production réussie. Dépendances locales déjà installées recopiées. Aucun dépôt moteur voisin nécessaire. |
+| Q06 | Deux instances natives puis deux composants Vue avec rôles inversés, capture, geste extérieur, désactivation et remontage. Comparaisons de pixels réussies dans Chrome avec Canvas logiciel. |
+| Référence alpha.1 | Onze relevés des coordonnées arrondies au centième de pixel. Même empreinte. Chrome compare le paquet extrait au tag de référence sur 4 images, 390 px, horloge contrôlée. Image initiale et 9 images en mouvement identiques. Les 2 dernières images diffèrent volontairement. L’éclaircissement résiduel en pause a disparu et la dernière image retrouve exactement celle du départ. |
+| Tactile émulé | Dans une page de contrôle avec pan-y et pinch-zoom, un geste vertical défile sans détacher de fragment. Le balayage horizontal extérieur anime la rangée sans défilement. |
+| Mise en page | 320, 390, 800, 1 199, 1 200, 1 201 et 1 440 px donnent une rangée de 7, 8, 17, 19, 19, 19 et 19 icônes. Aucun canevas en mouvement réduit. |
+| Charge de la candidate | 19 icônes, jusqu’à 475 dessins de fragments, qualité ultra, 60 i/s, p50 de 16,7 ms et p95 de 17,5 ms sur le poste de test. |
+| Module dynamique src-BOJcHfCv.js | 36 938 octets, gzip Node 15 387, Brotli 13 969, gzip Vite 15,48 ko. Dépassement de 387 octets de la cible gzip Node. Marge de 4 613 octets avant le seuil de vigilance. |
+| 100 changements de route | 61 écouteurs, 660 nœuds et 22 documents aux trois relevés. Mémoire JS après collecte de 4 422 136, 4 750 136 et 4 870 368 octets. Ces relevés seuls ne démontrent pas l’absence de fuite. |
+| Robustesse | Échec de montage, erreur du rappel hôte, contexte perdu puis restauré, image invalide et repli HTML contrôlés. Aucune violation de la CSP locale de test observée. |
+| Paquet | 8 fichiers contrôlés par empreintes. Quatre sources et licence identiques au site PN. Le manifeste local laisse tag et commit à null en attendant une révision définitive. |
+
+L’endurance de dix minutes sur une version intermédiaire du lot H a couvert 277 séquences de balayage, prise et retour avec 19 images. Un canevas et 17 écouteurs pendant l’essai, zéro de chaque après destruction. Aucune erreur de page. La sélection du premier contact et la fin de la pulsation ont évolué ensuite. La candidate finale a été contrôlée séparément sur les transitions, le rendu et les 100 changements de route.
+
+Restent hors de cette recette les téléphones physiques iOS et Android, l’appréciation humaine de la difficulté, Node 22, les en-têtes HTTP déployés et les contrôles GitHub distants. La copie du site valide l’intégration locale avec ses dépendances disponibles. Elle ne constitue pas un essai d’installation depuis un registre vierge.
+
+## English
+
+H1–H6 cover input continuity, image selection, lifecycle, site integration and offline packaging. New features remain pending. The alpha.1 archives are unchanged.
+
+- Node 26.15.0 passed 128 engine tests with 95.94% line, 90.21% branch and 92.26% function coverage. An isolated site copy using existing dependencies passed 97 tests across 18 files and built successfully without a neighbouring engine checkout.
+- Q06 passed in both directions for native pairs and Vue pairs, including outside input, capture, disable and remount. Chrome used software Canvas for pixel comparison.
+- Eleven coordinate checkpoints match alpha.1 to 0.01 px. For four images at 390 px under a controlled clock, the extracted package matches the initial frame and nine moving frames exactly. The last two frames intentionally differ as the paused highlight now fades. The final image equals the starting image.
+- Chrome touch emulation with pan-y and pinch-zoom preserved vertical scrolling and outside horizontal sweeps. Seven widths from 320 to 1,440 px retained one row of 7 to 19 icons. Reduced motion removed the canvas.
+- At 19 icons and up to 475 fragment draws, the test machine reported Ultra at 60 fps, p50 16.7 ms and p95 17.5 ms. The 36,938-byte dynamic module compressed to 15,387 bytes with Node gzip and 13,969 with Brotli. Vite reported 15.48 kB gzip. Node gzip exceeded the target by 387 bytes and remained 4,613 bytes below the warning threshold.
+- Across 100 route changes, the three samples held at 61 listeners, 660 nodes and 22 documents. Collected JS heap increased from 4,422,136 through 4,750,136 to 4,870,368 bytes. A longer trend is needed to rule out leaks.
+- A ten-minute intermediate H build run completed 277 sweep, capture and return sequences without page errors. One canvas and 17 listeners dropped to zero on destroy. First contact and pulse completion were refined afterwards. The final candidate passed separate visual, transition and navigation checks.
+- Fault injection, simulated context recovery, invalid image fallback and local CSP checks passed. The eight package files were verified and the four sources and licence matched the host. Local tag and commit fields remain null until release references exist.
+- Physical iOS and Android devices, human assessment of game difficulty, Node 22, fresh registry installation, deployed headers and remote GitHub checks remain unverified.
+
+---
+
 # Lot E · Recette avant partage / Pre-publication checks
 
 16 décembre 2026 · PhiMotion 0.1.0, version locale de travail / local working version · Site PN index-D-FzERGB.js · src-C_-iO57e.js

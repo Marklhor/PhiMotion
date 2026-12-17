@@ -1,10 +1,16 @@
 # PhiMotion
 
-**0.1.0-alpha.1** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
+PhiMotion author — Marklhor
+
+**0.1.0-alpha.7** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 
-This alpha is in preparation. The API may change. The repository includes tests and documentation. The distribution archive contains four modules, both guides, the licence and npm metadata.
+This is an alpha release. The API may change. The repository includes tests and documentation. The distribution archive contains four modules, both guides, the licence and npm metadata.
+
+[Alpha.7 · Grip, pause and resume](docs/continuity.en.md)
+
+[Alpha.6 · Rendering, recovery and qualification](docs/qualification.en.md)
 
 ## Try it in a web page
 
@@ -57,6 +63,14 @@ Replace the alt text with the actual image names. The example returns to static 
 - Pass plain settings objects from the same JavaScript realm or null-prototype records. Playback starts immediately unless delayed by `autoplayDelayMs`.
 - Double tap toggles playback. Pause still permits local play. `setInteractive(false)` disables gestures. `stop()` reassembles the images.
 
+- Holding restores the visible textures in 3 s. Disabling input preserves paused neighbours. A single image remains interactive without automatic swapping.
+
+## Cloud contact
+
+Pass `cloudInteraction: { enabled: true }` at creation to let held cubes trigger icons during playback and free play. Ordinary pause protects the row. Extend the hit area above the row using an absolutely positioned `.pm-active.pm-cloud::before` matching the cloud height.
+
+Carry cubes back across their own icon to scatter the available pieces. Held cells stay transparent until their pieces return. In ordinary pause, releasing restores the suspended pose.
+
 ## In the full repository
 
 Run `node --test` with Node.js 22 or 26. Engine tests need no dependency installation. Local measurements do not guarantee frame rates on phones.
@@ -64,3 +78,5 @@ Run `node --test` with Node.js 22 or 26. Engine tests need no dependency install
 [Design and API](docs/engineering.en.md) · [Requirements](docs/requirements.en.md) · [UML](docs/PhiMotion-gestures.puml) · [Results](docs/results.md) · [Roadmap](docs/roadmap.md)
 
 [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Brand assets](TRADEMARKS.md)
+
+Enable `fragmentReturn: { enabled: true }` for a 987–4,181 ms flight. Press a returning piece or hold on its path above the icons. When vertical scrolling is available, confirm by dragging sideways or holding. Other pieces continue home.

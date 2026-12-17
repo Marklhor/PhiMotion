@@ -1,8 +1,12 @@
 # PhiMotion 0.1 · Engineering and acceptance record
 
+PhiMotion author — Marklhor
+
 [Requirements, design and FMEA tracking](requirements.en.md) · [ADR / SEC / INV / NFR-DOC](PhiMotion-registre.md)
 
 [Français](engineering.fr.md) · [Home](../README.md)
+
+[Alpha.6 · Rendering, recovery and qualification](qualification.en.md) · FP16, FP17, FC41, F81–F92
 
 ## Scope
 Visitors can read skills before discovering that they can disperse and reassemble their fragments. Site PN splits 20 icons between one row and a reserve. The engine is independent of Vue and of the specific skills. The following contract includes targets still under evaluation.
@@ -16,8 +20,8 @@ Visitors can read skills before discovering that they can disperse and reassembl
 |G1|Re-entering A during its return reverses direction at the current progress.|
 |H3|Other icons return during individual play. The 240 ms handover starts from the visible pose during automatic reassembly.|
 |I1, J1|Double tap toggles pause. Only the first pointer controls play.|
-|K3, T2|The site uses 4 px tolerance (default 10 px) and prioritises vertical scrolling for the first 180 ms. Browsers can claim scrolling at contact. Arm free movement with the cube button before dragging. Otherwise vertical scrolling takes priority.|
-|L2, M3|A held icon evaporates into a faint vortex. Its slot remains interactive.|
+|K3, T2|Tolerance is 4 px on the site and 10 px by default. Normal vertical scrolling wins before capture. In the cloud, dragMs protects the first 180 ms. Arm free play before the gesture.|
+|L2, M3|Holding an icon restores the visible textures. Grabbing fragments sustains their orbit.|
 |N3, P3|Sculpt suspended fragments and influence the upper area during capture.|
 |O1|Revision E. Individual returns take 750 to 5,000 ms with continued ring rotation and in-place re-entry.|
 |Q3, Y3|Resume 377 ms after the final return only when playback is allowed. Vue retains intent during internal navigation, never coordinates.|
@@ -64,3 +68,29 @@ Course materials on aggregates, ubiquitous language, ports, test-first developme
 ## MarklhorPreset
 
 [MarklhorPreset & PerformanceDefaults](../src/domain.js) · [Requirements, design and FMEA tracking](requirements.en.md)
+
+## Alpha.2 · Integration contract
+
+Each instance owns clocks, progress buffers, pool and observers. A WeakSet tracks claimed start events without retaining strong references. The controller resolves the visible layout at interruption. Rendering consumes elapsed time once. Explosion and stretch formulas are unchanged.
+
+Explicit performance fields override suspendFps and resumeFps. The former sets the warning threshold. The latter sets absolute recovery when hysteresisFps is absent. Individual bounds and the effective pair are validated. Seed selection is captured at creation. coastMs controls braking while the 550 ms reference preserves gesture amplitude.
+
+A failed mount cleans up before propagating the error. A throwing onState callback is disabled for that instance and reported through reportError or the console. The host owns decoding, reserve limits, HTML fallback and motion preferences. Remount when changing the source of a reused image node.
+
+## Alpha.3 · Transport and independent progress
+
+Rendering supplies fitted slots, visible cells and fragment centres. Cloud stores previous positions per grip. Segments are clipped against each slot and then its visible 5 × 5 cells expanded by fragment radius. This geometric approximation falls back to the image box when the profile is unavailable. It requires neither physics nor per-frame pixel reads.
+
+The controller allows one or two active targets. Brief crossings follow contact order. A gap under 96 ms between orbiting fragments avoids repeated starts. A new contact may replace a departed target. Independent returns do not count towards the cap. The background clock freezes during capture while contacted origins advance. Release uses normal braking. Settings are validated and frozen per instance. Only visibleCells is supported. Generic engines retain the previous behaviour unless explicitly enabled.
+
+## Alpha.4 · Cell ownership
+
+Cloud associates a Uint32 mask with each texture, using 25 bits. Each key is 25 × texture index + cell index. A local map stores the pose and elapsed return time. A new grip replaces only the corresponding entries. Free fragments retain their motion formulas. With a nonzero mask the assembled pass draws runs of landed cells.
+
+Return follows the live destination computed by the renderer over 82 to 100% of throwMs according to orbital rank. Re-grabbing cancels the previous return of that piece. Automatic playback cannot swap an occupied texture. Explicit reset and teardown take precedence.
+
+## Alpha.5 · FP14 and FP15
+
+At release Cloud measures distance d to the current pose and canvas diagonal D in CSS pixels. Nominal duration is 987 + 3194 × min(1, d/D)^0.75 ms. A sine of the piece index times the golden angle varies this by up to 5% before clamping. The first 233 ms and last 377 ms ramp speed around a constant progress rate. Damped input supplies momentum. Lateral curvature and residual rotation vary by piece. The destination follows the live scene including suspended poses.
+
+A maintained pointer tests distance to the segment since the last frame. A new press tests only the current position. Each capture fixes membership by distance up to grabCount or touchGrabCount. Vertical panning under pan-y releases reserved cells back to their path. Masks and clocks are local. With fragmentReturn disabled, alpha.4 throwMs rules still apply. Enabling fragmentReturn alone does not trigger icon impacts.

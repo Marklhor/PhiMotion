@@ -323,3 +323,21 @@ test("reject invalid config", () => {
     assert.throws(() => options({ durationMs: x }));
   assert.throws(() => options({ foo: 1 }));
 });
+
+test("H4 nested thresholds override aliases with one consistent effective pair", () => {
+  const a = options({ suspendFps: 55 });
+  assert.equal(a.resumeFps, 60);
+  const b = options({
+    suspendFps: 55,
+    resumeFps: 52,
+    performance: { warningFps: 48, hysteresisFps: 6 },
+  });
+  assert.equal(b.suspendFps, 48);
+  assert.equal(b.resumeFps, 54);
+  assert.throws(() => options({ suspendFps: 55, resumeFps: 52 }), RangeError);
+  assert.equal(
+    options({ resumeFps: 58, performance: { warningFps: 52 } }).performance
+      .hysteresisFps,
+    6,
+  );
+});

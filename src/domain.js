@@ -65,7 +65,7 @@ function performanceOptions(overrides, legacy) {
   const p = { ...PerformanceDefaults };
   if (legacy.suspendFps !== undefined) p.warningFps = legacy.suspendFps;
   if (legacy.resumeFps !== undefined)
-    p.hysteresisFps = legacy.resumeFps - p.warningFps;
+    p.hysteresisFps = legacy.resumeFps - (overrides.warningFps ?? p.warningFps);
   for (const [key, value] of Object.entries(overrides)) {
     if (!Object.hasOwn(p, key) || typeof value !== typeof p[key])
       throw new TypeError(key);
@@ -79,6 +79,7 @@ function performanceOptions(overrides, legacy) {
     p[key] = value;
   }
   if (
+    p.hysteresisFps <= 0 ||
     p.allowInteractionSuspension ||
     p.minimumFps >= p.criticalFps ||
     p.criticalFps >= p.warningFps ||
@@ -87,7 +88,77 @@ function performanceOptions(overrides, legacy) {
     throw new RangeError("performance thresholds");
   return Object.freeze(p);
 }
+const cloudDefaults = Object.freeze({
+  enabled: false,
+  duringPlayback: true,
+  duringPause: false,
+  duringFreePlay: true,
+  maxAffectedIcons: 2,
+  contactMode: "visibleCells",
+});
+function cloudOptions(input = {}) {
+  requireRecord(input);
+  const c = { ...cloudDefaults };
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(c, key) || typeof value !== typeof c[key])
+      throw new TypeError(key);
+    c[key] = value;
+  }
+  if (
+    !Number.isInteger(c.maxAffectedIcons) ||
+    c.maxAffectedIcons < 1 ||
+    c.maxAffectedIcons > 2 ||
+    c.contactMode !== "visibleCells"
+  )
+    throw new RangeError("cloudInteraction");
+  return Object.freeze(c);
+}
+const returnDefaults = Object.freeze({
+  enabled: false,
+  minDurationMs: 987,
+  maxDurationMs: 4181,
+  releaseMs: 233,
+  landingMs: 377,
+  distanceExponent: 0.75,
+  inertia: 0.65,
+  curvature: 0.18,
+  orbitalInfluence: 0.12,
+  durationVariation: 0.05,
+  interception: true,
+  mouseCatchRadius: 12,
+  touchCatchRadius: 24,
+});
+function returnOptions(input = {}) {
+  requireRecord(input);
+  const c = { ...returnDefaults };
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(c, key) || typeof value !== typeof c[key])
+      throw new TypeError(key);
+    if (typeof value === "number") {
+      const [min, max] = key.endsWith("Ms")
+        ? [50, 10000]
+        : key.endsWith("Radius")
+          ? [1, 64]
+          : key === "distanceExponent"
+            ? [0.25, 2]
+            : key === "durationVariation"
+              ? [0, 0.05]
+              : [0, 1];
+      if (!Number.isFinite(value) || value < min || value > max)
+        throw new RangeError(key);
+    }
+    c[key] = value;
+  }
+  if (
+    c.minDurationMs > c.maxDurationMs ||
+    c.releaseMs + c.landingMs > c.minDurationMs
+  )
+    throw new RangeError("fragmentReturn");
+  return Object.freeze(c);
+}
 export const MarklhorPreset = Object.freeze({
+  fragmentReturn: returnDefaults,
+  cloudInteraction: cloudDefaults,
   performance: PerformanceDefaults,
   gravityEnabled: true,
   gravityStrength: 1,
@@ -174,6 +245,8 @@ export function options(input = {}) {
   requireRecord(input);
   const result = {
     ...MarklhorPreset,
+    cloudInteraction: cloudOptions(input.cloudInteraction),
+    fragmentReturn: returnOptions(input.fragmentReturn),
     performance: performanceOptions(
       input.performance === undefined ? {} : input.performance,
       input,
@@ -181,7 +254,12 @@ export function options(input = {}) {
   };
   for (const [k, v] of Object.entries(input)) {
     if (!Object.hasOwn(result, k)) throw new TypeError(k);
-    if (k === "performance") continue;
+    if (
+      k === "fragmentReturn" ||
+      k === "performance" ||
+      k === "cloudInteraction"
+    )
+      continue;
     if (k === "orbitalDirection" && Math.abs(v) !== 1) throw new RangeError(k);
     if (typeof result[k] === "boolean") {
       if (typeof v !== "boolean") throw new TypeError(k);
@@ -210,8 +288,9 @@ export function options(input = {}) {
       throw new RangeError("minReturnMs");
     result.minReturnMs = result.returnMs;
   }
-  if (result.dragMs >= result.holdMs || result.resumeFps <= result.suspendFps)
-    throw new RangeError("thresholds");
+  result.suspendFps = result.performance.warningFps;
+  result.resumeFps = result.suspendFps + result.performance.hysteresisFps;
+  if (result.dragMs >= result.holdMs) throw new RangeError("thresholds");
   return Object.freeze(result);
 }
 export const coastDuration = (returnMs, limit = 1100) =>

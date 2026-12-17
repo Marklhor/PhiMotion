@@ -2,6 +2,20 @@
 
 16 décembre 2026 · [CdCF et CdCT](requirements.fr.md) · [Requirements](requirements.en.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [FMEA](PhiMotion-review.en.md) · [FC](PhiMotion-contraintes.fr.md) · [Constraints](PhiMotion-constraints.en.md)
 
+## H1–H6 · 0.1.0-alpha.2 · 17 décembre 2026
+
+Les cotations historiques restent inchangées en attente de fréquences terrain. Les essais suivants complètent le registre. / Historical scores remain unchanged pending field data. These checks supplement the register.
+
+| AMDEC / FMEA | Défaillance et effet / Failure and effect | Prévention et détection / Prevention and detection |
+|---|---|---|
+| F01–02, F12, Q06 | Défilement joué ou geste dupliqué / Scroll triggers play or duplicate input | Direction, dernier segment et première rangée / Direction, final segment and first row. H2 + Q06. Recette tactile physique à faire / Physical touch pending. |
+| F18, F39–40, Q02 | Échange inattendu ou double tirage / Unexpected swap or double draw | Conserver le côté visible, tests de part et d’autre du milieu / Preserve visible side, test both halves. H1–H2. |
+| F43–45 | Voisin réassemblé à la désactivation / Frozen neighbour reset on disable | Dissocier les entrées du reset et comparer les coordonnées / Separate input and reset, compare coordinates. H2. |
+| F15, F36 | Surcharge, reprise incohérente, travail à vide / Overload, stale recovery, idle work | Ordre et compteur de dessins / Layout and draw counter. H2 + H4. |
+| Q01, Q03, Q07 | Montage incomplet, paramètres instables / Partial mount, unstable settings | Échec injecté, contrôle des seuils et graine / Fault injection, threshold and seed checks. H4. Vérification du déploiement en attente / Deployment checks pending. |
+
+H3 · [UML](motion.puml) · [Conception](engineering.fr.md) · [Design](engineering.en.md). H5–H6 · [Recette / Qualification](results.md). Publication suspendue jusqu’à autorisation / Publication awaits approval.
+
 ## Périmètre / Scope
 
 Corrections, robustesse et qualification de l’existant uniquement. Toute nouvelle fonction attend une décision explicite.
@@ -184,3 +198,115 @@ Batch E measurements describe the engine before release documentation. Working a
 2. Examiner les objets retenus après une session longue et comparer le rendu complet si nécessaire / Inspect retained objects over longer sessions and compare full renderers if needed.
 3. Vérifier la CSP déployée et la publication des sources lors de la mise en ligne / Verify deployed CSP and corresponding sources on release.
 4. Recueillir une décision sur F11 et F14 avant tout nouvel effet / Obtain approval before adding effects or hints.
+
+## Alpha.3 · FP12 · AMDEC / FMEA
+
+| Risque / Risk | Prévention et contrôle / Mitigation and check |
+|---|---|
+| F46 · Réservé / Reserved | Évolution différée, hors FP12 / Deferred work outside FP12 |
+| F47 · Contact anticipé / Premature trigger | Cellules visibles et position des fragments / Visible cells and fragment positions |
+| F48 · Traversée manquée / Missed sweep | Segments continus dans les deux sens / Continuous segments both ways |
+| F49 · Redémarrage orbital / Repeated starts | Contact maintenu et tolérance de 96 ms / Sustained contact with 96 ms grace |
+| F50 · Trop de cibles / Excess targets | Une ou deux en progression directe / One or two driven targets |
+| F51 · Doublons / Duplicates | Exclusion des sources de la prise / Exclude captured sources |
+| F52 · Perte du nuage / Lost cloud | Progression locale et groupe stable / Local time and stable membership |
+| F53 · Déclenchement en pause / Unexpected paused input | Quatre modes testés / Four modes tested |
+| F54 · Charge / Load | Préfiltrage et niveau de détail / Broad phase and adaptive quality |
+| F55 · Permutation / Swap | Transfert à la pose visible avant et après le milieu / Visible handover on both sides |
+| F56 · Interférence / Interference | Q06 natif et Vue / Native and Vue Q06 |
+
+Cotation terrain à compléter. Absorption, influence directionnelle et collisions physiques différées. / Field scoring pending. Absorption, directional bias and physical collisions deferred.
+
+## Alpha.4 · FP13 · AMDEC / FMEA
+
+Cette évolution remplace l’exclusion globale F51 par une réservation individuelle. / Per-cell ownership supersedes the blanket exclusion in F51.
+
+| Risque / Risk | Maîtrise et preuve / Mitigation and evidence |
+|---|---|
+| F57 · Doublon / Duplicate | Masque et dessin exclusif par cellule / Mask and single draw per cell |
+| F58 · Logo complet prématuré / Early full logo | Plages assemblées testées pendant la restitution / Landed runs tested during return |
+| F59 · Source bloquée / Blocked source | Deux passages avant et après permutation / Repeated passes on either side of swap |
+| F60 · Fragment orphelin / Orphan | Nettoyage des retours et reprise en vol / Return cleanup and re-grab |
+| F61 · Mauvaise destination / Wrong destination | Verrouillage de l’ordre visible / Visible order held |
+| F62 · Saut à la réentrée / Re-entry jump | Origine courante et règles F18 / Current pose and F18 rules |
+| F63 · Case durablement vide / Stale hole | Libération individuelle et retour complet / Per-piece release and full rebuild |
+| F64 · Redimensionnement / Resize | Destination recalculée ou remontage contrôlé / Live destination or controlled remount |
+| F65 · Charge graphique / Rendering cost | Plages de cellules et qualification du site / Tile runs and site qualification |
+| F66 · Concurrence / Overlap | Priorité de la prise, masques locaux et Q06 / Capture priority, local masks and Q06 |
+
+Cotation terrain à compléter. Le dépôt volontaire et l’attraction magnétique restent différés. / Field scoring pending. Selective drop and magnetic attraction remain deferred.
+
+## Alpha.5 · FP14–15 · AMDEC / FMEA
+
+| Risque / Risk | Réponse et contrôle / Mitigation and check |
+|---|---|
+| F67 Retour trop rapide / Short flight | Minimum 987 ms, FP14 |
+| F68 Retour interminable / Long flight | Maximum 4181 ms, FP14 |
+| F69 Prise tardive / Late pickup | Pression immédiate / Immediate press |
+| F70 Prise trop large / Broad catch | Rayon distinct du groupe / Separate catch radius |
+| F71 Passage manqué / Miss | Segment balayé / Swept segment |
+| F72 Sortie / Escape | Centre borné au canevas / Centre clamped to canvas |
+| F73 Courbe excessive / Excessive curve | Déviation limitée / Bounded offset |
+| F74 Défilement / Scroll | Réservation révocable / Revocable touch reservation |
+| F75 Doublon / Duplicate | Identité unique et masque / Unique key and mask |
+| F76 Mauvaise cible / Wrong target | Cellule courante / Live destination |
+| F77 Gel du groupe / Group freeze | Horloges indépendantes / Independent clocks |
+| F78 Surcharge / Overhead | Profilage PN et gzip / PN profiling and gzip |
+| F79 Saut / Jump | Pose affichée et compensation / Displayed pose and compensation |
+| F80 Temps mort / Stall | Phases incluses et test de progression / Inclusive phases and progress test |
+
+I1–I6 · Recette locale dans [results.md](results.md). Cotation terrain et essai sur appareil physique à compléter. Absorption, score, collisions physiques et Studio restent différés. / Local evidence in results.md. Field scoring and physical device checks pending. Absorption, scoring, physical collisions and Studio remain deferred.
+
+## J10 · 0.1.0-alpha.6 · FC41
+
+[Qualification FR](qualification.fr.md) · [Qualification EN](qualification.en.md)
+
+F81–F88 concernent FP16, F89–F92 concernent FP17. FC41 s’applique aux deux séries. L’impact détermine la priorité de recette en l’absence de fréquences terrain. / F81–F88 cover FP16, F89–F92 cover FP17. FC41 applies to both. Impact drives test priority pending field frequency data.
+
+| AMDEC / FMEA | Défaillance et effet / Failure and effect | Prévention et détection / Prevention and detection |
+|---|---|---|
+| F81 | Premier dessin impossible, rangée vide / Failed first paint leaves an empty row | Activer après succès. Tester contexte absent et premier dessin en échec / Activate after success. Test missing context and first paint failure |
+| F82 | Découpes SVG répétées, perte de contexte possible / Repeated SVG crops may trigger context loss | Découper le raster. Compter les appels SVG à neuf arguments sur le Canvas principal / Crop the raster. Count nine-argument SVG calls on the main canvas |
+| F83 | Ancienne texture après remplacement / Stale texture after source change | Comparer la source résolue, recalculer le profil et invalider la planche / Compare the resolved source, refresh the profile and invalidate the sheet |
+| F84 | Multiplication des surfaces et pression mémoire / Surface growth and memory pressure | Réutiliser la surface par image et par scène. Compter allocations et images séparément / Reuse a surface per image per scene. Count allocations and images separately |
+| F85 | Perte en jeu, capture bloquée ou icônes cachées / Loss during play leaves capture stuck or icons hidden | Libérer le geste, rétablir les libellés, vérifier les SVG et la pause / Release the gesture, restore labels, check SVG visibility and pause |
+| F86 | Erreur de dessin répétée, écran instable / Repeated draw errors cause flicker | Après montage, arrêter le rendu défaillant et tester l’absence de relance / After mount, park the failed renderer and test for retries |
+| F87 | Pertes rapprochées, boucle de reprise / Repeated losses cause a recovery loop | Tester les deux côtés de la fenêtre de 30 s et le maintien du repli / Test both sides of the 30 s window and sustained fallback |
+| F88 | Incident propagé à la scène voisine / Failure propagates to a neighbouring scene | Vérifier Q06 dans les deux sens, y compris après remontage / Check Q06 both ways, including after remount |
+| F89 | Retour trop transparent, impression d’arrêt / Faint return looks stalled | Mesurer l’opacité à mi-course et comparer les mêmes images / Check midpoint opacity and compare matching frames |
+| F90 | Premières faces coupées en bas / First faces clipped at the lower edge | Borner la course et examiner la dernière ligne de pixels / Bound travel and inspect the bottom pixel row |
+| F91 | Un cube détourne le balayage en pause / A cube intercepts a paused sweep | Marge commune. Vérifier les quatre cibles aux images 100 et 210 / Use a shared margin. Check four targets at frames 100 and 210 |
+| F92 | Régression des trajectoires ou du rythme / Trajectory or cadence regression | Comparer départs et glissements à deux densités. Suivre séparément les ralentissements longs / Compare departures and sweeps at two densities. Track long stalls separately |
+
+R-J9-01 · Surveillance différée des intervalles longs, cause inconnue. Aucun blocage de J10. / Long intervals remain on watch, cause unknown. No J10 blocker.
+
+La distribution et les ressources graphiques des intégrateurs sont suivies séparément. / Distribution and host artwork are tracked separately.
+
+## FP18
+
+Alpha.7 · K1–K10 · FC42 · [Français](continuity.fr.md) · [English](continuity.en.md)
+
+| AMDEC / FMEA | Risque / Risk | Contrôle / Control | Référence / Reference |
+|---|---|---|---|
+| F93 | Blocage des cubes libres / Frozen free cubes | Prise de 33,6 s / Hold for 33.6 s | tests/input.test.js |
+| F94 | Retour interrompu / Interrupted return | Six cases complètes sur sept / Six complete slots out of seven | tests/input.test.js |
+| F95 | Pause involontaire / Accidental pause | Contrôler la commande / Check playback intent | tests/input.test.js |
+| F96 | Texture remplacée / Replaced texture | Comparer les ordres / Compare layouts | tests/input.test.js |
+| F97 | Cellule dupliquée / Duplicate cell | Vérifier le masque / Check cell mask | tests/input.test.js |
+| F98 | Orbite résiduelle / Stray orbit | Restituer et recompter / Release and recount | tests/input.test.js |
+| F99 | Saut à la reprise / Resume jump | Comparer les centres / Compare centres | tests/input.test.js |
+| F100 | Temps accumulé / Time debt | Reprendre sans rattrapage / Resume without catch-up | tests/input.test.js |
+| F101 | Fuite entre instances / Cross-instance leak | Q06 dans les deux sens / Q06 both ways | check-motion-isolation.mjs |
+| F102 | Surcharge / Overload | Cadence et repos / Cadence and idle | results.md |
+| F103 | Explosion altérée / Burst regression | Comparer les départs / Compare departures | tests/geometry.test.js · results.md |
+| F104 | Étirement modifié / Changed stretching | Comparer les vols / Compare flight | tests/geometry.test.js · results.md |
+| F105 | Permutation en pause / Swap during pause | Maintenir les cases / Lock slots | tests/input.test.js |
+| F106 | Retour collectif / Collective return | Balayage partiel / Partial sweep | tests/input.test.js |
+| F107 | Retour fantôme / Ghost return | Relire après reconstruction / Resume after reassembly | tests/input.test.js |
+| F108 | Reprise interrompue / Interrupted resume | Achever les voisins / Finish neighbours | tests/input.test.js |
+| F109 | Capture involontaire / Accidental capture | Annuler le tactile provisoire / Cancel provisional touch | tests/input.test.js |
+| F110 | Bord tronqué / Clipped edge | Contrôler les deux densités / Check both densities | tests/geometry.test.js · results.md |
+| F111 | Départ excessif / Excessive edge burst | Conserver la courbe / Preserve curve | tests/geometry.test.js · results.md |
+| F112 | Chevauchement dense / Dense overlap | Balayer 19 cases / Sweep 19 slots | tests/input.test.js |
+| F113 | Voisin déplacé / Moved neighbour | Comparer les poses / Compare poses | tests/input.test.js |
+| F114 | Relance au lâcher / Release restarts playback | Vérifier la pause / Assert paused | tests/input.test.js |

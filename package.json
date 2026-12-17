@@ -1,6 +1,7 @@
 {
   "name": "phimotion",
-  "version": "0.1.0-alpha.1",
+  "author": "Marklhor",
+  "version": "0.1.0-alpha.7",
   "type": "module",
   "license": "MPL-2.0",
   "exports": "./src/index.js",

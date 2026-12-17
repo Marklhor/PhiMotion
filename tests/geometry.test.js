@@ -312,6 +312,31 @@ test("coasting and return draw fragments without a logo behind them", () => {
   }
 });
 
+test("automatic rebuild keeps emerging faces in bounds and eases opacity", () => {
+  const { scene, ctx } = movingIcon();
+  scene.pointer = null;
+  scene.mode = "auto";
+  scene.next = [1];
+  scene.images[0].dataset = { pmEffect: "steps" };
+  scene.boxes.push({ ...scene.boxes[0], x: 80 });
+  // Bottom left starts first. Its row spans 39% of the rebuild.
+  for (const height of [72, 140]) {
+    scene.height = ctx.canvas.height = height;
+    for (const progress of [0.01, 0.25, 0.5, 0.75]) {
+      scene.phase = 0.5 + progress * 0.39 * (1 / 1.12 - 0.5);
+      render(ctx, scene);
+      const tiles = scene.origins[0].tiles;
+      const offset = 20 * 6;
+      const y = tiles[offset + 1] * height;
+      const alpha = tiles[offset + 3];
+      assert.ok(Math.abs(alpha - progress * (2 - progress)) < 1e-6);
+      assert.ok(y + 0.18 * 42 <= height + 1e-5);
+      if (height === 140 && progress === 0.5)
+        assert.ok(Math.abs(y - (20 + 0.9 * 42 + 21)) < 1e-5);
+    }
+  }
+});
+
 test("a reserve texture appears only on automatic reconstruction", () => {
   const { scene, ctx } = movingIcon();
   scene.pointer = null;
@@ -445,4 +470,58 @@ test("FP13 incomplete logo draws every available cell exactly once, then restore
   render(ctx, scene);
   assert.equal(full, 1);
   assert.equal(cloud.owned.size, 0);
+});
+
+test("J7 one surface per source, no reallocation across flights or source refresh", () => {
+  const { scene, ctx } = movingIcon(),
+    img = scene.images[0];
+  scene.pointer = null;
+  let created = 0,
+    reads = 0,
+    prepared = 0,
+    crops = 0;
+  const data = new Uint8ClampedArray(80 * 80 * 4).fill(255);
+  img.ownerDocument = {
+    createElement() {
+      created++;
+      return {
+        getContext: () => ({
+          drawImage() {
+            prepared++;
+          },
+          getImageData() {
+            reads++;
+            return { data };
+          },
+        }),
+      };
+    },
+  };
+  img.src = "first.svg";
+  ctx.drawImage = (source, ...args) => {
+    if (args.length === 8) {
+      assert.notEqual(source, img);
+      assert.equal(source.width, 160);
+      crops++;
+    } else assert.equal(source, img);
+  };
+  scene.progress[0] = 0;
+  render(ctx, scene);
+  assert.equal(created, 0);
+  for (let i = 0; i < 30; i++) {
+    scene.progress[0] = i % 2 ? 0.22 : 0;
+    render(ctx, scene);
+  }
+  assert.ok(crops > 25);
+  assert.equal(created, 1);
+  assert.equal(reads, 1);
+  assert.equal(prepared, 2);
+  img.src = "second.svg";
+  render(ctx, scene);
+  assert.equal(created, 1);
+  assert.equal(reads, 2);
+  assert.equal(prepared, 4);
+  const other = { ...scene, profiles: undefined };
+  render(ctx, other);
+  assert.equal(created, 2);
 });

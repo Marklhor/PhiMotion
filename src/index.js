@@ -23,6 +23,7 @@ export { MarklhorTheme, MarklhorPreset } from "./domain.js";
 // A shared pointerdown event can cross several hosts. Never retain hosts
 // or pointer IDs globally. The first row entered owns that gesture.
 const claimedStarts = new WeakSet();
+const recoveryWindowMs = 30_000;
 export function createPhiMotion(root, settings = {}, onState = () => {}) {
   if (typeof onState !== "function") throw new TypeError("onState");
   const config = options(settings),
@@ -45,7 +46,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       el.addEventListener(key, fn, { signal: abort.signal });
   const labels = images.map((img) => img.getAttribute?.("aria-label"));
   let labelOrder,
-    lost = false;
+    lost = false,
+    previousLoss = -Infinity,
+    disabled = false,
+    painted = false;
   function restoreLabels() {
     images.forEach((img, i) =>
       labels[i] == null
@@ -284,6 +288,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   }
   reset();
   function measure(redraw = true) {
+    if (lost || abort.signal.aborted) return;
     const area = root.getBoundingClientRect(),
       width = area.width,
       rise =
@@ -298,8 +303,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       4096 / height,
       Math.sqrt(2400000 / (width * height)),
     );
-    canvas.width = Math.ceil(width * ratio);
-    canvas.height = Math.ceil(height * ratio);
+    const pixelsX = Math.ceil(width * ratio),
+      pixelsY = Math.ceil(height * ratio);
+    if (canvas.width !== pixelsX) canvas.width = pixelsX;
+    if (canvas.height !== pixelsY) canvas.height = pixelsY;
     canvas.style.cssText =
       "position:absolute;pointer-events:none;left:0;top:-" +
       rise +
@@ -339,7 +346,29 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     if (abort.signal.aborted) return;
     if (lost) return;
     syncLabels();
-    if (scene.width) render(ctx, scene);
+    if (!scene.width) return;
+    try {
+      if (ctx.isContextLost?.() === true) {
+        fallback();
+        return;
+      }
+      render(ctx, scene);
+      if ((!painted || canvas.hidden) && ctx.isContextLost?.() === true) {
+        fallback();
+        return;
+      }
+    } catch (error) {
+      if (!painted && !mounted) throw error;
+      fallback(true);
+      console.warn("PhiMotion rendering unavailable", error);
+      return;
+    }
+    if (!painted || canvas.hidden) {
+      painted = true;
+      root.classList.add("pm-active");
+      root.classList.remove("pm-lost");
+      canvas.hidden = false;
+    }
     root.classList.toggle?.(
       "pm-cloud",
       interactive && cloud.centers.some(Number.isFinite),
@@ -920,7 +949,32 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     settle = Math.max(settle, 1250);
     wake();
   }
-  let size, observer;
+  let size,
+    observer,
+    mounted = false;
+  function clearSurfaces() {
+    scene.profiles = scene.sheets = null;
+  }
+  // One recovery in a rolling 30s window. Never recreate the host or its SVGs.
+  function fallback(permanent = false) {
+    if (lost || abort.signal.aborted) return;
+    const now = performance.now();
+    disabled = permanent || now - previousLoss < recoveryWindowMs;
+    previousLoss = now;
+    lost = true;
+    park();
+    const id = gesture?.id;
+    cancel();
+    if (id != null && root.hasPointerCapture?.(id))
+      root.releasePointerCapture(id);
+    scene.brush = null;
+    parkVisible();
+    clearSurfaces();
+    restoreLabels();
+    root.classList.remove("pm-cloud");
+    root.classList.add("pm-lost");
+    canvas.hidden = true;
+  }
   function dispose() {
     if (abort.signal.aborted) return;
     abort.abort();
@@ -930,6 +984,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     clearTimeout(hold);
     size?.disconnect();
     observer?.disconnect();
+    clearSurfaces();
     canvas.remove();
     restoreLabels();
     root.classList.remove("pm-active", "pm-cloud", "pm-lost");
@@ -1260,7 +1315,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     }
     listen(window, "blur", cancelInput);
     listen(root, "dragstart", (e) => {
-      if (interactive) e.preventDefault();
+      if (!lost && interactive) e.preventDefault();
     });
     listen(root, "contextmenu", (e) => {
       if (gesture) e.preventDefault();
@@ -1277,25 +1332,19 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     listen(document, "visibilitychange", visibility);
 
     if (canvas.addEventListener) {
-      listen(canvas, "contextlost", () => {
-        lost = true;
-        park();
-        cancelInput();
-        restoreLabels();
-        root.classList.add("pm-lost");
-        canvas.hidden = true;
-      });
+      listen(canvas, "contextlost", () => fallback());
       listen(canvas, "contextrestored", () => {
+        if (!lost || disabled || abort.signal.aborted) return;
         lost = false;
-        canvas.hidden = false;
-        root.classList.remove("pm-lost");
+        quality.clear();
         measure();
         wake();
       });
     }
+    canvas.hidden = true;
     root.append(canvas);
-    root.classList.add("pm-active");
     measure();
+    mounted = true;
     size.observe(root);
     observer.observe(root);
     if (config.autoplayDelayMs)

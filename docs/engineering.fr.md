@@ -6,6 +6,8 @@ Auteur de PhiMotion — Marklhor
 
 [English](engineering.en.md) · [Accueil](../README.fr.md)
 
+[Alpha.6 · Rendu, résilience et recette](qualification.fr.md) · FP16, FP17, FC41, F81–F92
+
 ## Objet et périmètre
 Un visiteur doit pouvoir lire les compétences sans jouer, puis découvrir qu'il peut disperser et recomposer leurs fragments avec le doigt. Site PN répartit 20 icônes entre une rangée et une réserve. Le moteur ne connaît ni Vue ni ces compétences. Les définitions qui suivent distinguent le contrat cible de la preuve acquise dans le prototype.
 

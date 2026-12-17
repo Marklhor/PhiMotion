@@ -2,11 +2,13 @@
 
 PhiMotion author — Marklhor
 
-**0.1.0-alpha.5** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
+**0.1.0-alpha.6** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 
 This alpha is in preparation. The API may change. The repository includes tests and documentation. The distribution archive contains four modules, both guides, the licence and npm metadata.
+
+[Alpha.6 · Rendering, recovery and qualification](docs/qualification.en.md)
 
 ## Try it in a web page
 

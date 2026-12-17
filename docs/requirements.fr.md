@@ -2,7 +2,9 @@
 
 Auteur de PhiMotion — Marklhor
 
-[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [40 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
+[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [41 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
+
+[Alpha.6 · Rendu, résilience et recette](qualification.fr.md)
 
 ## CdCF et CdCT du lot du 16 décembre 2026
 
@@ -25,6 +27,8 @@ Le plaisir recherché vient de la possibilité de faire un geste, d’en reconna
 | FP13 Reconstruire une icône incomplète | Chaque case disponible revient indépendamment. Les emplacements des cubes capturés ou en restitution restent libres jusqu’à leur retour effectif. | F57–66, Q06 |
 | FP14 Restituer les cubes | Départ inertiel, vol incurvé, arrivée freinée dans la cellule courante. | F67–68, F72–73, F76, F80 |
 | FP15 Intercepter les cubes | Prise précise au contact ou sur passage sous un appui maintenu dans le nuage. | F69–71, F74–75, F77–79, Q06 |
+| FP16 Garder les icônes lisibles | FC41. Premier dessin réussi avant masquage. Repli SVG et reprise bornée. Respecter le choix de lecture. | F81–88, Q06 |
+| FP17 Suivre le retour automatique | FC06, FC07, FC41. Proposition E. Opacité de 75 % à mi-course, marge commune de 18 % de la hauteur. Préserver FP11 et le retour manuel. | F89–92 |
 
 ## Champ gravitationnel
 

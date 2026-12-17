@@ -2,11 +2,13 @@
 
 Auteur de PhiMotion — Marklhor
 
-**0.1.0-alpha.5** · [English](README.md) · [MPL-2.0](LICENSE)
+**0.1.0-alpha.6** · [English](README.md) · [MPL-2.0](LICENSE)
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 
 Cette alpha est en préparation. L’API peut évoluer. Le dépôt contient les tests et la documentation. L’archive de distribution contient les quatre modules, les deux guides, la licence et les métadonnées npm.
+
+[Alpha.6 · Rendu, résilience et recette](docs/qualification.fr.md)
 
 ## Essai dans une page HTML
 

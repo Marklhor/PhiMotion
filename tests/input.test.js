@@ -1435,3 +1435,171 @@ for (const play of [false, true])
     }
     engine.destroy();
   });
+
+function recoveryScene(settings = {}) {
+  let canvas,
+    fail = false,
+    paints = 0,
+    removed = 0;
+  const classes = new Set(),
+    handlers = {};
+  const api = fixture(true, settings, 0, 4, {
+    prepare(root) {
+      root.classList = {
+        add: (...keys) => keys.forEach((k) => classes.add(k)),
+        remove: (...keys) => keys.forEach((k) => classes.delete(k)),
+      };
+      const factory = document.createElement;
+      document.createElement = () => {
+        const el = factory();
+        if (!canvas) {
+          canvas = el;
+          el.addEventListener = (name, fn) => (handlers[name] = fn);
+          el.remove = () => removed++;
+          const ctx = el.getContext("2d"),
+            original = ctx.drawImage;
+          ctx.drawImage = (...args) => {
+            if (!paints) assert.ok(!classes.has("pm-active"));
+            if (fail) throw Error("simulated failure");
+            paints++;
+            original(...args);
+          };
+        }
+        return el;
+      };
+    },
+  });
+  return {
+    ...api,
+    canvas,
+    classes,
+    lose: () => handlers.contextlost(),
+    restore: () => handlers.contextrestored(),
+    fail: () => (fail = true),
+    paints: () => paints,
+    removed: () => removed,
+  };
+}
+test("J7 first paint precedes activation, recovery preserves pause, second loss parks", () => {
+  const f = recoveryScene();
+  assert.ok(f.paints() > 0 && f.classes.has("pm-active"));
+  f.engine.pause();
+  f.engine.setFreePlay(true);
+  f.send("pointerdown", 28);
+  f.send("pointermove", 180);
+  f.advance(8);
+  f.lose();
+  assert.ok(f.canvas.hidden && f.classes.has("pm-lost"));
+  f.restore();
+  assert.equal(f.engine.getState(), "paused");
+  assert.ok(!f.canvas.hidden && !f.classes.has("pm-lost"));
+  f.lose();
+  const count = f.paints();
+  f.restore();
+  f.engine.play();
+  f.advance(30);
+  assert.equal(f.paints(), count);
+  assert.ok(f.canvas.hidden);
+  f.engine.destroy();
+  assert.equal(f.removed(), 1);
+  assert.equal(f.classes.size, 0);
+});
+test("J7 a late restoration after destroy cannot restart a canvas", () => {
+  const f = recoveryScene();
+  f.lose();
+  const count = f.paints();
+  f.engine.destroy();
+  f.restore();
+  f.advance(2);
+  assert.equal(f.paints(), count);
+  assert.equal(f.classes.size, 0);
+});
+test("J7 draw failure preserves native fallback without retry loop", () => {
+  const f = recoveryScene();
+  const warn = console.warn;
+  let warnings = 0;
+  try {
+    console.warn = () => warnings++;
+    f.fail();
+    f.advance(10);
+    f.restore();
+    f.advance(4);
+    assert.equal(warnings, 1);
+    assert.ok(f.canvas.hidden && f.classes.has("pm-lost"));
+  } finally {
+    console.warn = warn;
+    f.engine.destroy();
+  }
+});
+test("J7 loss window expires without permanently disabling playback", () => {
+  const original = globalThis.performance;
+  let time = 50;
+  try {
+    globalThis.performance = { now: () => time };
+    const f = recoveryScene();
+    f.lose();
+    f.restore();
+    time += 30001;
+    f.lose();
+    f.restore();
+    assert.ok(!f.canvas.hidden);
+    assert.equal(f.engine.getState(), "playing");
+    f.engine.destroy();
+  } finally {
+    globalThis.performance = original;
+  }
+});
+
+test("J7 a failed first frame never hides native images", () => {
+  let activated = false,
+    removed = false;
+  assert.throws(
+    () =>
+      fixture(true, {}, 0, 4, {
+        prepare(root) {
+          root.classList.add = (name) => {
+            if (name === "pm-active") activated = true;
+          };
+        },
+        append(el) {
+          el.remove = () => (removed = true);
+          el.getContext("2d").drawImage = () => {
+            throw Error("first frame");
+          };
+        },
+      }),
+    /first frame/,
+  );
+  assert.equal(activated, false);
+  assert.equal(removed, true);
+});
+test("J7 a missing 2D context never mounts a surface", () => {
+  let appended = false;
+  assert.throws(
+    () =>
+      fixture(true, {}, 0, 4, {
+        prepare() {
+          document.createElement = () => ({ getContext: () => null });
+        },
+        append() {
+          appended = true;
+        },
+      }),
+    /Missing canvas/,
+  );
+  assert.equal(appended, false);
+});
+test("J7 context status protects playback even before the loss event", () => {
+  const f = recoveryScene();
+  const ctx = f.canvas.getContext("2d");
+  ctx.isContextLost = () => true;
+  f.advance(2);
+  assert.ok(f.canvas.hidden);
+  f.lose();
+  ctx.isContextLost = () => false;
+  f.restore();
+  f.advance(3);
+  assert.equal(f.canvas.hidden, false);
+  assert.equal(f.engine.getState(), "playing");
+  f.engine.destroy();
+});

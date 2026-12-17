@@ -6,6 +6,8 @@ PhiMotion author — Marklhor
 
 [Français](engineering.fr.md) · [Home](../README.md)
 
+[Alpha.6 · Rendering, recovery and qualification](qualification.en.md) · FP16, FP17, FC41, F81–F92
+
 ## Scope
 Visitors can read skills before discovering that they can disperse and reassemble their fragments. Site PN splits 20 icons between one row and a reserve. The engine is independent of Vue and of the specific skills. The following contract includes targets still under evaluation.
 

@@ -1,4 +1,10 @@
-# PhiMotion 0.1.0-alpha.5 · Recette locale / Local qualification
+# PhiMotion · Recette locale / Local qualification
+
+## 0.1.0-alpha.6 · J7–J10
+
+[Résultats et limites](qualification.fr.md) · [Results and limits](qualification.en.md)
+
+## 0.1.0-alpha.5 · Historique / Historical record
 
 17 décembre 2026 · Marklhor · MPL-2.0 · Candidate locale sans tag / Untagged local candidate
 

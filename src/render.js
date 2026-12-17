@@ -15,28 +15,36 @@ import {
   smooth,
   scatter,
 } from "./domain.js";
-const profiles = new WeakMap();
-function profileFor(img) {
+// One surface per image and scene. Keep the 80px analysis unchanged, then
+// reuse its storage for all 25 crops only when the image actually breaks up.
+function profileFor(scene, img, draw = false) {
   if (!img?.ownerDocument) return null;
-  if (profiles.has(img)) return profiles.get(img);
-  const surface = img.ownerDocument.createElement("canvas");
-  surface.width = surface.height = 80;
-  const ctx = surface.getContext("2d", { willReadFrequently: true });
-  let profile = null;
-  if (ctx) {
+  const profiles = (scene.profiles ??= new WeakMap());
+  const src = img.currentSrc || img.src;
+  let profile = profiles.get(img);
+  if (!profile || profile.src !== src) {
+    const raster = profile?.raster ?? img.ownerDocument.createElement("canvas");
+    raster.width = raster.height = 80;
+    const ctx = raster.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw Error("Texture unavailable");
     ctx.drawImage(img, 0, 0, 80, 80);
+    let colors;
     try {
-      profile = tileProfile(ctx.getImageData(0, 0, 80, 80).data, 80);
-      if (profile) profile.raster = surface;
+      colors = tileProfile(ctx.getImageData(0, 0, 80, 80).data, 80);
     } catch (error) {
-      // External textures without CORS keep the configured fallback theme.
       if (error.name !== "SecurityError") throw error;
     }
+    profile = { ...colors, src, raster, ctx };
+    profiles.set(img, profile);
+    scene.sheets?.get(img)?.close?.();
+    scene.sheets?.delete(img);
   }
-  profiles.set(img, profile);
+  if (draw && profile.raster.width === 80) {
+    profile.raster.width = profile.raster.height = 160;
+    profile.ctx.drawImage(img, 0, 0, 160, 160);
+  }
   return profile;
 }
-
 const weights = [
   0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6,
 ];
@@ -71,6 +79,7 @@ function cube(
   config,
   progress,
   light,
+  profile,
   relief = 1,
 ) {
   if (alpha <= 0) return;
@@ -87,7 +96,7 @@ function cube(
   ctx.rotate(r * 0.44);
   ctx.globalAlpha = alpha;
   const base =
-    profiles.get(img)?.palette[i] ??
+    profile?.palette?.[i] ??
     config.theme[weights[(i * 7 + Math.floor(config.seed)) % 25]];
   for (let j = 0; j < 6; j++) {
     const [p, q, , s] = faces[j].map((k) => vertices[k]);
@@ -100,10 +109,11 @@ function cube(
     ctx.save();
     ctx.transform(ux, uy, vx, vy, ...p);
     if (!j) {
-      const sw = img.naturalWidth / 5,
-        sh = img.naturalHeight / 5;
+      const source = profile?.raster ?? img,
+        sw = (source.naturalWidth ?? source.width) / 5,
+        sh = (source.naturalHeight ?? source.height) / 5;
       ctx.drawImage(
-        img,
+        source,
         (i % 5) * sw,
         Math.floor(i / 5) * sh,
         sw,
@@ -140,7 +150,7 @@ function cube(
 }
 // Cache one shaded pose per fragment for whole-row sweeps. The normal
 // single-icon renderer still projects every face independently.
-function sweepSheet(scene, img) {
+function sweepSheet(scene, img, profile) {
   const sheets = (scene.sheets ??= new WeakMap());
   if (sheets.has(img)) return sheets.get(img);
   const surface =
@@ -152,8 +162,7 @@ function sweepSheet(scene, img) {
   if (!ctx) return null;
   for (let i = 0; i < 25; i++) {
     const angle =
-      (0.32 + random(i + 7 + (profiles.get(img)?.seed ?? 0)) * 0.82) *
-      (i % 2 ? 1 : -1);
+      (0.32 + random(i + 7 + (profile?.seed ?? 0)) * 0.82) * (i % 2 ? 1 : -1);
     cube(
       ctx,
       img,
@@ -167,6 +176,7 @@ function sweepSheet(scene, img) {
       scene.config,
       0.2,
       0,
+      profile,
     );
   }
   const sheet = surface.transferToImageBitmap?.() ?? surface;
@@ -320,7 +330,7 @@ export function render(ctx, scene) {
     const x = box.x + (box.w - w) / 2;
     const y = box.y + (box.h - h) / 2;
     if (cloud?.grip?.surfaces)
-      cloud.surface(k, x, y, w, h, profileFor(img)?.visible);
+      cloud.surface(k, x, y, w, h, profileFor(scene, img)?.visible);
     // A quick sweep can trigger a group effect before any cube has detached.
     const wave = egg.ids.has(k) ? egg.strength * (1 - homeward) : 0;
     const special = wave * smooth(clamp((t - 0.09) / 0.17));
@@ -342,7 +352,7 @@ export function render(ctx, scene) {
     // Each source cell is drawn exactly once, in place or on its cube.
     let landed = 0;
     const departure = mode === "auto" ? t * 2 : t;
-    const profile = profileFor(img);
+    const profile = profileFor(scene, img, true);
     const seed = profile?.seed ?? 0;
     const streams =
       config.gravityEnabled &&
@@ -365,7 +375,7 @@ export function render(ctx, scene) {
         (mode === "manual" &&
           ((origin.launch != null && initial < 0.18) ||
             (busy && k !== active))));
-    const sheet = cached && lod < 4 ? sweepSheet(scene, img) : null;
+    const sheet = cached && lod < 4 ? sweepSheet(scene, img, profile) : null;
     for (let i = 0; i < 25; i++) {
       const j = k * 25 + i,
         tile = profile ? seed + i : j,
@@ -394,10 +404,13 @@ export function render(ctx, scene) {
         const endTime = row === 0 ? 1 : startTime + 0.39;
         u = 1 - clamp(((t - 0.5) * 2 - startTime) / (endTime - startTime));
         px += (random(tile) * 2 - 1) * w * u;
-        py += h * (u - 0.12 * Math.sin(u * 6) * clamp(1 - u * 3));
+        // Reserve room for a rotating cube at the lower canvas edge.
+        const margin = h * 0.18;
+        const rise = Math.min(h, Math.max(0, height - py - margin));
+        py += rise * u - h * 0.12 * Math.sin(u * 6) * clamp(1 - u * 3);
         if (row === 0) py -= h * 0.23 * Math.sin(Math.PI * u);
         rotation = u * 2;
-        alpha = 1 - u;
+        alpha = 1 - u * u;
       } else {
         if (streams) {
           const rank = streams[i];
@@ -648,7 +661,7 @@ export function render(ctx, scene) {
         if (continuing && alpha > 0 && distance > 0.5 && distance < w / 2) {
           ctx.save();
           ctx.globalAlpha = 0.16 * alpha * clamp(distance / 4);
-          ctx.strokeStyle = profile?.palette[i] ?? config.theme[3];
+          ctx.strokeStyle = profile?.palette?.[i] ?? config.theme[3];
           ctx.lineWidth = Math.min(3, w / 20);
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -663,7 +676,7 @@ export function render(ctx, scene) {
       // Inexpensive flat tiles preserve the exact texture at assembly.
       if ((rebuild && lod >= 2) || lod === 4 || (!rebuild && u < 0.045)) {
         if (alpha > 0) {
-          const source = !rebuild && !busy ? img : (profile?.raster ?? img);
+          const source = profile?.raster ?? img;
           const sw = (source.naturalWidth ?? source.width) / 5,
             sh = (source.naturalHeight ?? source.height) / 5;
           ctx.save();
@@ -719,6 +732,7 @@ export function render(ctx, scene) {
         config,
         u,
         lod === 0 ? force * 0.3 : 0,
+        profile,
         rebuild ? smooth(clamp(u / 0.24)) : 1,
       );
     }
@@ -726,7 +740,7 @@ export function render(ctx, scene) {
       if (pressed) ctx.filter = "brightness(1.1)";
       drawLanded(
         ctx,
-        busy ? (profile?.raster ?? img) : img,
+        profile?.raster ?? img,
         landed,
         x,
         y,

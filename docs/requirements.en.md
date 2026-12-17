@@ -2,7 +2,9 @@
 
 PhiMotion author — Marklhor
 
-[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [40 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
+[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [41 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
+
+[Alpha.6 · Rendering, recovery and qualification](qualification.en.md)
 
 ## Functional and technical scope for 16 December 2026
 
@@ -25,6 +27,8 @@ Play should let visitors recognise the effect of a gesture immediately and chang
 | FP13 Rebuild an incomplete icon | Available cells return independently. Held or returning cells stay vacant until the corresponding pieces arrive. | F57–66, Q06 |
 | FP14 Return fragments | Inertial departure, curved flight and braking at the current cell. | F67–68, F72–73, F76, F80 |
 | FP15 Intercept fragments | Precise capture on contact or when crossing a maintained press in the cloud. | F69–71, F74–75, F77–79, Q06 |
+| FP16 Keep icons readable | FC41. Paint successfully before hiding originals. SVG fallback, bounded recovery and retained playback intent. | F81–88, Q06 |
+| FP17 Follow the automatic return | FC06, FC07, FC41. Option E. Apply 75% opacity halfway and a shared 18% height margin. Preserve FP11 and manual return. | F89–92 |
 
 ## Gravity field
 

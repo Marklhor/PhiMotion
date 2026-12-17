@@ -1,5 +1,12 @@
 # Journal des modifications / Changelog
 
+## 0.1.0-alpha.6 · J7–J10 · En développement / In development
+
+- Réutilisation de la surface d’analyse pour dessiner les fragments. Les SVG intacts restent disponibles en cas de perte du contexte ou d’erreur de dessin. Une seconde perte en moins de 30 secondes suspend le rendu pour cette instance.
+- Reuse the analysis surface for fragment crops. Native SVGs stay available on context loss or drawing failure. A second loss within 30 seconds parks the renderer for this instance.
+- Proposition E validée. Retour automatique plus visible, hauteur adaptée au Canvas. Trajectoires de départ et retour manuel préservés. Documentation bilingue et recette FP16, FP17 et FC41.
+- Approved option E. More visible automatic return with canvas-aware travel. Departure and manual return paths preserved. Bilingual documentation and acceptance checks for FP16, FP17 and FC41.
+
 ## 0.1.0-alpha.5 · Candidate locale / Local candidate
 
 - FP14 et FP15 · Le retour des cubes relâchés s’adapte à la distance. Une nouvelle prise intercepte uniquement les cubes à portée. Le site PN active fragmentReturn. Les réglages historiques restent disponibles.

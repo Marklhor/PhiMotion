@@ -4,6 +4,8 @@
 
 16 décembre 2026 · Revue de l’existant · [English](PhiMotion-constraints.en.md) · [Registre des références](PhiMotion-registre.md)
 
+[Alpha.6 · Rendu, résilience et recette](qualification.fr.md)
+
 ## Portée et lecture
 
 Le visiteur doit pouvoir improviser puis reproduire son geste. Cette exigence de plaisir justifie la reproductibilité, les tests de continuité et la séparation entre lecture et interaction. Les règles de licence, de sécurité, de qualité et de maintenance valent pour toute utilisation du moteur.
@@ -29,9 +31,9 @@ Le CdCF exprime les résultats attendus. Le CdCT, les règles de contribution et
 | FC03 | Défilement et zoom | Validé | Préserver le défilement vertical et le zoom. Essayer aussi le jeu libre sur deux téléphones. | À éprouver | ADR-013 INV-017 |
 | FC04 | Réduction des animations | Retenu | Sans mouvement, accès aux compétences. Changer la préférence pendant un maintien et vérifier le retour statique. | Partiel | ADR-023 SEC-020 |
 | FC05 | Intention de lecture | Validé | Une pause survit à la navigation interne et au délestage. Isoler la manipulation locale des progressions figées. F03. | Écart | ADR-023 INV-011 |
-| FC06 | Géométrie et identité | Validé | Grille 5 × 5 pour Fibonacci Cubes. Aucun soulèvement, voile, étirement ni doublon. Contrôler permutation et redimensionnement. | Partiel | INV-001 INV-002 INV-003 INV-006 INV-007 INV-008 INV-009 INV-018 |
+| FC06 | Géométrie et identité | Validé | Grille 5 × 5 pour Fibonacci Cubes. Aucun soulèvement, voile, déformation du logo ni doublon. Contrôler permutation et redimensionnement. | Partiel | INV-001 INV-002 INV-003 INV-006 INV-007 INV-008 INV-009 INV-018 |
 | FC07 | Fluidité et LOD | Validé | 50 i/s guide le détail. Garder les gestes disponibles et documenter le secours extrême. Mesurer sous charge texturée. | Partiel | ADR-011 ADR-012 |
-| FC08 | Budget du moteur | Validé | Cible 15 Ko gzip, vigilance 20 Ko. Rapport séparé des images et de Vue. Module local mesuré à 11 920 octets gzip. | Observé | ADR-025 |
+| FC08 | Budget du moteur | Validé | Cible 15 Ko gzip, vigilance 20 Ko. Rapport séparé des images et de Vue. Alpha.6 PN après E, 18 552 octets gzip. | Observé | ADR-025 |
 | FC09 | Indépendance de Vue | Validé | Le moteur fonctionne avec un hôte JS natif. Aucun import de Vue, du routeur ou du domaine du site. | Observé | ADR-001 ADR-003 |
 | FC10 | Personnalisation | Validé | Personnaliser un effet pour une instance sans modifier la source ni les voisines. Détaillé en FC25 à FC28. | Partiel | ADR-014 ADR-015 ADR-016 |
 | FC11 | Sobriété | Retenu | Aucune boucle inutile au repos ou hors écran. Mesurer CPU, mémoire et énergie sur appareil réel. | À éprouver | INV-016 ADR-027 |
@@ -64,6 +66,7 @@ Le CdCF exprime les résultats attendus. Le CdCT, les règles de contribution et
 | FC38 | Architecture et UML | Validé | Sources UML 2, décisions ADR et règles d’arbitrage à tenir en phase avec le code. Mettre à jour UC-018 et les états de pause. | Écart | ADR-020 ADR-026 |
 | FC39 | Qualification du rendu | Retenu | Comparer Canvas 2D et WebGL 2 à contenu et qualité équivalents, avec textures et gestes sur appareils réels. Publier mesures et limites. | À éprouver | ADR-009 ADR-010 |
 | FC40 | Phasage et périmètre | Validé | Phase 1 moteur, Fibonacci Cubes, site et Markdown. Phase 2 Studio, documentation Web, référence générée, livres et démonstrations. | Observé | ADR-024 NFR-DOC-012 |
+| FC41 | Stabilité de l’hôte | Validé | Conserver les SVG jusqu’au succès. À la perte, libérer la prise et les caches. Seconde perte en moins de 30 s ou exception après montage, repli pour cette instance. | Recette locale, mobiles à qualifier | FP16 FP17 F81–92 Q06 |
 
 ## Constats concrets et AMDEC complémentaire
 

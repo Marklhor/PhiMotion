@@ -256,3 +256,28 @@ Cotation terrain à compléter. Le dépôt volontaire et l’attraction magnéti
 | F80 Temps mort / Stall | Phases incluses et test de progression / Inclusive phases and progress test |
 
 I1–I6 · Recette locale dans [results.md](results.md). Cotation terrain et essai sur appareil physique à compléter. Absorption, score, collisions physiques et Studio restent différés. / Local evidence in results.md. Field scoring and physical device checks pending. Absorption, scoring, physical collisions and Studio remain deferred.
+
+## J10 · 0.1.0-alpha.6 · FC41
+
+[Qualification FR](qualification.fr.md) · [Qualification EN](qualification.en.md)
+
+F81–F88 concernent FP16, F89–F92 concernent FP17. FC41 s’applique aux deux séries. L’impact détermine la priorité de recette en l’absence de fréquences terrain. / F81–F88 cover FP16, F89–F92 cover FP17. FC41 applies to both. Impact drives test priority pending field frequency data.
+
+| AMDEC / FMEA | Défaillance et effet / Failure and effect | Prévention et détection / Prevention and detection |
+|---|---|---|
+| F81 | Premier dessin impossible, rangée vide / Failed first paint leaves an empty row | Activer après succès. Tester contexte absent et premier dessin en échec / Activate after success. Test missing context and first paint failure |
+| F82 | Découpes SVG répétées, perte de contexte possible / Repeated SVG crops may trigger context loss | Découper le raster. Compter les appels SVG à neuf arguments sur le Canvas principal / Crop the raster. Count nine-argument SVG calls on the main canvas |
+| F83 | Ancienne texture après remplacement / Stale texture after source change | Comparer la source résolue, recalculer le profil et invalider la planche / Compare the resolved source, refresh the profile and invalidate the sheet |
+| F84 | Multiplication des surfaces et pression mémoire / Surface growth and memory pressure | Réutiliser la surface par image et par scène. Compter allocations et images séparément / Reuse a surface per image per scene. Count allocations and images separately |
+| F85 | Perte en jeu, capture bloquée ou icônes cachées / Loss during play leaves capture stuck or icons hidden | Libérer le geste, rétablir les libellés, vérifier les SVG et la pause / Release the gesture, restore labels, check SVG visibility and pause |
+| F86 | Erreur de dessin répétée, écran instable / Repeated draw errors cause flicker | Après montage, arrêter le rendu défaillant et tester l’absence de relance / After mount, park the failed renderer and test for retries |
+| F87 | Pertes rapprochées, boucle de reprise / Repeated losses cause a recovery loop | Tester les deux côtés de la fenêtre de 30 s et le maintien du repli / Test both sides of the 30 s window and sustained fallback |
+| F88 | Incident propagé à la scène voisine / Failure propagates to a neighbouring scene | Vérifier Q06 dans les deux sens, y compris après remontage / Check Q06 both ways, including after remount |
+| F89 | Retour trop transparent, impression d’arrêt / Faint return looks stalled | Mesurer l’opacité à mi-course et comparer les mêmes images / Check midpoint opacity and compare matching frames |
+| F90 | Premières faces coupées en bas / First faces clipped at the lower edge | Borner la course et examiner la dernière ligne de pixels / Bound travel and inspect the bottom pixel row |
+| F91 | Un cube détourne le balayage en pause / A cube intercepts a paused sweep | Marge commune. Vérifier les quatre cibles aux images 100 et 210 / Use a shared margin. Check four targets at frames 100 and 210 |
+| F92 | Régression des trajectoires ou du rythme / Trajectory or cadence regression | Comparer départs et glissements à deux densités. Suivre séparément les ralentissements longs / Compare departures and sweeps at two densities. Track long stalls separately |
+
+R-J9-01 · Surveillance différée des intervalles longs, cause inconnue. Aucun blocage de J10. / Long intervals remain on watch, cause unknown. No J10 blocker.
+
+La distribution et les ressources graphiques des intégrateurs sont suivies séparément. / Distribution and host artwork are tracked separately.

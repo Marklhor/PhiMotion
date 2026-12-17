@@ -1,2 +1,66 @@
 # PhiMotion
-◈ Moteur d’animation JavaScript sans dépendance, interactif, réversible et adaptatif, inspiré du nombre d’or et de la suite de Fibonacci.
+
+**0.1.0-alpha.1** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
+
+PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
+
+This alpha is in preparation. The API may change. The repository includes tests and documentation. The distribution archive contains four modules, both guides, the licence and npm metadata.
+
+## Try it in a web page
+
+Place the `src` directory next to the page, supply two local images and serve the directory over HTTP. Add the CSS to your stylesheet. The button supports keyboard playback control.
+
+```html
+<div class="skills">
+  <img src="./a.svg" alt="First tool" width="56" height="56">
+  <img src="./b.svg" alt="Second tool" width="56" height="56">
+</div>
+<button type="button" id="toggle" hidden>Pause</button>
+<script type="module" src="./demo.js"></script>
+```
+
+```css
+.skills { position: relative; display: flex; gap: 12px; touch-action: pan-y pinch-zoom; }
+.skills.pm-active:not(.pm-lost) img { opacity: 0; }
+```
+
+`demo.js`
+
+```js
+import { createPhiMotion } from "./src/index.js";
+
+const root = document.querySelector(".skills");
+const toggle = document.querySelector("#toggle");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+if (!reduced.matches) {
+  await Promise.all([...root.querySelectorAll("img")].map(img => img.decode()));
+  if (!reduced.matches) {
+    const engine = createPhiMotion(root, { interactive: true }, state => {
+      toggle.textContent = state === "playing" ? "Pause" : "Play";
+    });
+    toggle.hidden = false;
+    toggle.onclick = () => engine.getState() === "playing" ? engine.pause() : engine.play();
+    reduced.addEventListener("change", () => {
+      engine.destroy();
+      toggle.hidden = true;
+      toggle.onclick = null;
+    }, { once: true });
+  }
+}
+```
+
+Replace the alt text with the actual image names. The example returns to static images when the preference changes. Reload to re-enable motion. In an application call `destroy()` on unmount.
+
+## Integration
+
+- Use one container per instance and 1–64 visible decoded images. The host limits the reserve marked with `data-pm-reserve`.
+- Pass plain settings objects from the same JavaScript realm or null-prototype records. Playback starts immediately unless delayed by `autoplayDelayMs`.
+- Double tap toggles playback. Pause still permits local play. `setInteractive(false)` disables gestures. `stop()` reassembles the images.
+
+## In the full repository
+
+Run `node --test` with Node.js 22 or 26. Engine tests need no dependency installation. Local measurements do not guarantee frame rates on phones.
+
+[Design and API](docs/engineering.en.md) · [Requirements](docs/requirements.en.md) · [UML](docs/PhiMotion-gestures.puml) · [Results](docs/results.md) · [Roadmap](docs/roadmap.md)
+
+[Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Brand assets](TRADEMARKS.md)

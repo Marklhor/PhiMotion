@@ -1,5 +1,12 @@
 # PhiMotion · Recette locale / Local qualification
 
+## 0.1.0-alpha.9 · L13–L22 · Local
+
+- 178 tests moteur, 138 tests PN. Q06 natif et Vue. Les commandes Canvas suivies et les pixels échantillonnés de la Home restent identiques aux densités 1 et 2, en automatique et au glissé. Module gzipSync de 18 731 octets (+149).
+- 178 engine tests, 138 PN tests. Native and Vue Q06. Tracked Canvas calls and sampled Home pixels match at DPR 1 and 2 for autoplay and swipes. gzipSync module size 18,731 bytes (+149).
+- Fibonacci sous Chrome et Edge 159 à 320 et 1 366 px, tactile émulé. Firefox 162 reprend avec 41 rafraîchissements en 700 ms en comptant les effacements du canevas, les faces unies ne sollicitant pas drawImage. Chrome, 360 intervalles, p95 de 16,8 ms. Repli SVG contrôlé. Safari, appareils physiques et surveillance longue durée restent ouverts.
+- Fibonacci in Chrome and Edge 159 at 320 and 1366 px with emulated touch. Firefox 162 resumed with 41 canvas clears in 700 ms. Solid faces can skip drawImage. Chrome, 360 intervals, p95 16.8 ms. SVG fallback verified. Safari, physical devices and long runs remain open.
+
 ## 0.1.0-alpha.9 · L1–L12 · Local
 
 - 177 tests Node et 138 tests PN. Q06 natif et Vue. Sur Home, géométrie identique à 320, 390 et 1 366 px. Aucun écart sur les commandes Canvas suivies et les pixels échantillonnés des scénarios de référence aux densités 1 et 2. Module gzipSync de 18 582 octets.

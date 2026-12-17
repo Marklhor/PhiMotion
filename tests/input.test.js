@@ -599,7 +599,7 @@ for (const stage of [100, 210]) {
 }
 for (const stage of [100, 210]) {
   test(
-    "paused free play settles untouched fragments after partial sweeps at frame " +
+    "paused free play preserves untouched fragments after partial sweeps at frame " +
       stage,
     () => {
       const { send, advance, engine, assembled, fragments } = fixture();
@@ -616,6 +616,10 @@ for (const stage of [100, 210]) {
       }
       advance(450);
       assert.equal(engine.getState(), "paused");
+      assert.equal(assembled.size, 3);
+      assert.equal(fragments.size, 1);
+      engine.play();
+      advance(315);
       assert.equal(assembled.size, 4);
       assert.equal(new Set(assembled.values()).size, 4);
       assert.equal(fragments.size, 0);
@@ -655,9 +659,12 @@ test("free play returns a paused cloud after a grab without sweeping icons", () 
   assert.ok(fragments.size > 0);
   send("pointerup", x + 8, [], "mouse", -4);
   advance(390);
-  assert.equal(assembled.size, 4);
-  assert.equal(fragments.size, 0);
+  assert.equal(assembled.size, 3);
+  assert.equal(fragments.size, 1);
   assert.equal(engine.getState(), "paused");
+  engine.play();
+  advance(315);
+  assert.equal(assembled.size, 4);
   engine.destroy();
 });
 test("F37 a stationary long touch animates held fragments while playback is paused", async () => {
@@ -1148,7 +1155,7 @@ for (const [play, free, react] of [
     send("pointerup", 330, [], "mouse", -52);
     advance(400);
     assert.equal(engine.getState(), play ? "playing" : "paused");
-    if (!play && free) assert.equal(fragments.size, 0);
+    if (!play && free) assert.equal(fragments.size, 1);
     engine.destroy();
   });
 }
@@ -1178,7 +1185,8 @@ test("FP12 a held touch can return to a recovering icon without restarting playb
   assert.ok(hit());
   send("pointerup", 28, [], "touch", 26);
   advance(405);
-  assert.equal(fragments.size, 0);
+  assert.ok(!hit());
+  assert.equal(fragments.size, 1);
   assert.equal(engine.getState(), "paused");
   engine.destroy();
 });
@@ -1304,10 +1312,15 @@ for (const frame of [70, 220])
       advance(4);
       assert.equal(assembled.size, 5);
       advance(425);
+      assert.equal(engine.getState(), "paused");
+      assert.equal(assembled.size, 6);
+      assert.equal(fragments.size, 1);
+      engine.play();
+      advance(315);
       assert.equal(fragments.size, 0);
       assert.equal(assembled.size, 7);
       assert.deepEqual(engine.getDisplayOrder(), order);
-      assert.equal(engine.getState(), "paused");
+      assert.equal(engine.getState(), "playing");
       engine.destroy();
     },
   );
@@ -1374,8 +1387,11 @@ for (const type of ["mouse", "touch", "waiting"])
     assert.ok(positions[0] > 270 && positions[1] < 60);
     send("pointerup", 320, [], pointer, y);
     advance(490);
-    assert.equal(positions.length, 0);
-    assert.equal(assembled.size, 7);
+    assert.equal(positions.length, 50);
+    assert.equal(assembled.size, 6);
+    const frozen = positions.slice();
+    advance(90);
+    assert.deepEqual(positions, frozen);
     assert.equal(engine.getState(), "paused");
     engine.destroy();
   });
@@ -1390,7 +1406,11 @@ for (const event of ["pointercancel", "pointermove", "pointerup"])
     advance(1);
     assert.ok(positions[0] > x && positions[0] < x + 3);
     advance(490);
-    assert.equal(assembled.size, 7);
+    assert.equal(positions.length, 50);
+    assert.equal(assembled.size, 6);
+    const frozen = positions.slice();
+    advance(90);
+    assert.deepEqual(positions, frozen);
     engine.destroy();
   });
 
@@ -1602,4 +1622,86 @@ test("J7 context status protects playback even before the loss event", () => {
   assert.equal(f.canvas.hidden, false);
   assert.equal(f.engine.getState(), "playing");
   f.engine.destroy();
+});
+
+for (const frame of [70, 220])
+  test("FP18 independent fragments land during a long grip " + frame, () => {
+    const { engine, send, positions, advance, fragments, assembled } =
+      fixture(
+        true,
+        {
+          seed: 17,
+          grabCount: 1,
+          cloudInteraction: { enabled: true },
+          fragmentReturn: { enabled: true },
+        },
+        2,
+        7,
+      );
+    advance(frame);
+    const order = engine.getDisplayOrder(), x = positions[0];
+    assert.equal(fragments.size, 2);
+    send("pointerdown", x, [], "mouse", -4);
+    send("pointermove", x + 8, [], "mouse", -4);
+    advance(10);
+    send("pointermove", 30, [], "mouse", -42);
+    advance(2100);
+    assert.deepEqual(engine.getDisplayOrder(), order);
+    assert.equal(assembled.size, 6);
+    assert.equal(fragments.size, 1);
+    engine.destroy();
+  });
+
+for (const pointer of ["mouse", "touch"])
+  test("FP18 both edges survive repeated 19-icon sweeps " + pointer, () => {
+    const { engine, send, advance, assembled, fragments } =
+      fixture(true, { seed: 17 }, 2, 19);
+    engine.pause();
+    engine.setFreePlay(true);
+    advance(2);
+    const order = engine.getDisplayOrder();
+    for (const [from, to] of [[28, 1108], [1108, 28]]) {
+      send("pointerdown", from, [], pointer);
+      send("pointermove", to, [], pointer);
+      send("pointerup", to, [], pointer);
+      advance(10);
+      assert.equal(fragments.size, 19);
+    }
+    advance(450);
+    assert.equal(assembled.size, 19);
+    assert.equal(fragments.size, 0);
+    engine.play();
+    advance(3);
+    assert.deepEqual(engine.getDisplayOrder(), order);
+    assert.equal(assembled.size, 19);
+    engine.destroy();
+  });
+
+test("FP18 Play during a paused grip unfreezes only the outstanding returns", () => {
+  const { engine, send, positions, advance, assembled } = fixture(
+    true,
+    { seed: 17, grabCount: 1, fragmentReturn: { enabled: true } },
+    2,
+    7,
+  );
+  advance(70);
+  engine.pause();
+  advance(2);
+  const x = positions[0], order = engine.getDisplayOrder();
+  send("pointerdown", x, [], "mouse", -4);
+  send("pointermove", x + 8, [], "mouse", -4);
+  advance(10);
+  send("pointermove", 30, [], "mouse", -42);
+  advance(400);
+  assert.equal(assembled.size, 5);
+  engine.play();
+  advance(500);
+  assert.equal(assembled.size, 6);
+  assert.deepEqual(engine.getDisplayOrder(), order);
+  send("pointerup", 30, [], "mouse", -42);
+  engine.pause();
+  advance(450);
+  assert.equal(assembled.size, 7);
+  assert.equal(positions.length, 0);
+  engine.destroy();
 });

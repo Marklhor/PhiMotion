@@ -1,5 +1,10 @@
 # Journal des modifications / Changelog
 
+## 0.1.0-alpha.7 · K1–K10 · 2026-12-17
+
+- Pendant la prise, les cubes libres rentrent et les cases restent fixes. La pause protège les voisins en jeu libre.
+- During a grip, free cubes return while slots stay locked. Pause protects neighbours in free play.
+
 ## 0.1.0-alpha.6 · J7–J10 · En développement / In development
 
 - Réutilisation de la surface d’analyse pour dessiner les fragments. Les SVG intacts restent disponibles en cas de perte du contexte ou d’erreur de dessin. Une seconde perte en moins de 30 secondes suspend le rendu pour cette instance.

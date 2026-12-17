@@ -11,7 +11,7 @@ function checkSeries(source, prefix, count, digits) {
     .split(/\r?\n/)
     .map((line) => line.split("|")[1]?.trim().split(" ")[0])
     .filter((id) =>
-      new RegExp("^" + prefix + "[0-9]{" + digits + "}$").test(id),
+      new RegExp("^" + prefix + "[0-9]{" + digits + "," + Math.max(digits, String(count).length) + "}$").test(id),
     );
   assert.deepEqual(
     ids,
@@ -23,9 +23,9 @@ function checkSeries(source, prefix, count, digits) {
 }
 test("roadmap tracks every FMEA item and constraint", () => {
   const log = read("roadmap.md");
-  checkSeries(log, "F", 92, 2);
+  checkSeries(log, "F", 114, 2);
   checkSeries(log, "Q", 7, 2);
-  assert.equal(new Set(log.match(/FC\d\d/g)).size, 41);
+  assert.equal(new Set(log.match(/FC\d\d/g)).size, 42);
 });
 test("historical register keeps the four decision series distinct", () => {
   const register = read("PhiMotion-registre.md");
@@ -43,7 +43,7 @@ for (const lang of ["fr", "en"])
     assert.equal(Object.keys(MarklhorPreset).length, 48);
     assert.equal(Object.keys(MarklhorPreset.performance).length, 11);
     assert.match(spec, /48 .*performance.*11/);
-    checkSeries(spec, "FP", 17, 2);
+    checkSeries(spec, "FP", 18, 2);
     checkSeries(spec, "INV-R", 10, 2);
     assert.equal(Object.keys(MarklhorPreset.fragmentReturn).length, 13);
     for (const [, link] of spec.matchAll(/\]\(([^)]+)\)/g))
@@ -55,7 +55,7 @@ for (const lang of ["fr", "en"])
           ? "PhiMotion-contraintes.fr.md"
           : "PhiMotion-constraints.en.md",
       );
-    checkSeries(matrix, "FC", 41, 2);
+    checkSeries(matrix, "FC", 42, 2);
     function verify(key, value) {
       if (
         key === "fragmentReturn" ||
@@ -96,5 +96,17 @@ test("J10 traces renderer risks to bilingual controls and evidence", () => {
       assert.ok(diagram.includes("FC41"));
     }
     assert.ok(record.includes("R-J9-01"));
+  }
+});
+
+test("K10 links FP18 to FC42 and the state model in both languages", () => {
+  for (const lang of ["fr", "en"]) {
+    const name = "continuity." + lang;
+    assert.ok(read("requirements." + lang + ".md").includes(name + ".md"));
+    const record = read(name + ".md");
+    assert.ok(record.includes(name + ".puml"));
+    assert.match(read(name + ".puml"), /^@startuml[\s\S]*FP18 · FC42[\s\S]*@enduml\s*$/);
+    for (const [, link] of record.matchAll(/\]\(([^)#]+)/g))
+      assert.ok(existsSync(new URL(link, docs)), link);
   }
 });

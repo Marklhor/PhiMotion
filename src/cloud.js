@@ -214,7 +214,6 @@ export class Cloud {
       g.hits = new Map();
       g.overlap = new Set();
       g.active = new Map();
-      g.affected = new Set();
     }
   }
   // Geometry is refreshed by the renderer with the actual slot and fit.

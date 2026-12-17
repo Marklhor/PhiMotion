@@ -1,0 +1,13 @@
+@startuml
+title FP18 · FC42 · Prise et pause
+[*] --> Lecture
+Lecture --> Prise : capture / conserver les cases
+Prise : do / animer la prise et les retours libres
+Prise --> Lecture : restitution terminée
+Prise --> Pause : pause / conserver la prise
+Lecture --> Pause : pause
+Pause : do / animer uniquement les gestes locaux
+Pause --> Pause : lâcher / restituer les cellules
+Pause --> Prise : lecture [prise active]
+Pause --> Lecture : lecture [aucune prise]
+@enduml

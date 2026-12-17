@@ -220,7 +220,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     const o = b.origins[id];
     if (b.mode === "manual") {
       const elapsed = scene.clock - b.clock;
-      for (const key of ["launch", "landing", "finished"])
+      for (const key of ["launch", "landing", "bridge", "finished"])
         if (o[key] != null) o[key] += elapsed;
       o.delay = (o.delay ?? 0) + elapsed;
       motion.progress[id] = b.progress[id];
@@ -415,6 +415,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     draw();
   }
   function play() {
+    if (gesture?.grabbing) lockLayout(cloud.grip);
     resumeNeighbours();
     idle = scene.clock;
     clearTap();
@@ -508,7 +509,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     cloud.tick(dt);
     const transport =
       gesture?.grabbing && cloud.grip?.active && !rewind ? cloud.grip : null;
-    if (transport) advanceImpacts(transport, dt);
+
     if (rewind) {
       rewind.elapsed += dt;
       const f = clamp(rewind.elapsed / config.reverseMs);
@@ -520,10 +521,13 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       scene.egg.strength = rewind.egg * (1 - f);
       motion.progress.set(rewind.progress.map((v) => v * (1 - f)));
     } else if (
-      !gesture?.grabbing &&
+      (!gesture?.grabbing || (transport && scene.mode === "manual")) &&
       !(scene.mode === "auto" && cloud.owned.size) &&
       (state === "playing" || (scene.mode === "manual" && manualPlay))
     ) {
+      // A grip locks the layout. Only explicit pause parks unrelated returns.
+      if (state === "paused" && scene.base?.returnStart != null)
+        scene.base.returnStart += dt;
       scene.clock += dt;
       if (scene.reverse)
         scene.reverse = Math.max(0, scene.reverse - dt / config.reverseMs);
@@ -578,9 +582,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     }
     const base = scene.base;
     const settling =
+      state === "playing" &&
       base?.returnStart != null &&
       scene.clock - base.returnStart < config.returnMs;
-    if (base?.returnStart != null && !settling) {
+    if (state === "playing" && base?.returnStart != null && !settling) {
       finishBase();
     }
     const local =
@@ -645,14 +650,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     motion.progress[id] = Math.max(motion.progress[id], 0.04);
     return duration + origin.settleMs;
   }
-  // A partial sweep or a released grab also settles pre-existing free-play fragments.
-  function returnPausedCloud() {
-    if (!free || state !== "paused") return;
-    beginLocalPlay();
-    if (!scene.base || scene.base.touched.size === count) return;
-    resumeNeighbours();
-    manualPlay = true;
-  }
   function sweep(crossed, from, to) {
     // Reconstruct relative contact times only within a coalesced segment.
     const ms = Math.min(100, Math.max(0, to.time - from.time || 0));
@@ -689,34 +686,10 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     };
     motion.progress[id] = 0;
   }
-  // The host clock stays frozen while the hand transports a cloud.
-  // Age only the contacted origins and their individual return timers.
-  function advanceImpacts(g, dt) {
-    for (const id of g.affected) {
-      const o = scene.origins[id];
-      if (!motion.rate[id] && scene.clock - o.finished >= 377) {
-        g.affected.delete(id);
-        continue;
-      }
-      for (const key of ["launch", "landing", "bridge", "finished"])
-        if (o[key] != null) o[key] -= dt;
-      o.delay = (o.delay ?? 0) - dt;
-      motion.progress[id] = clamp(motion.progress[id] + motion.rate[id] * dt);
-      if (!motion.progress[id] && motion.rate[id] < 0) {
-        motion.rate[id] = 0;
-        scene.origins[id] = {
-          x: 0.5,
-          y: 0.5,
-          energy: 1,
-          finished: scene.clock,
-        };
-        // Keep the completion pulse on the local clock until it fades.
-      }
-    }
-  }
   function releaseImpact(g, id) {
     const duration = finishContact(id);
     motion.rate[id] = -motion.progress[id] / duration;
+    manualPlay = true;
     g.active.delete(id);
   }
   function updateImpacts(g, dt) {
@@ -754,7 +727,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       motion.rate[id] = config.dragRate / config.durationMs;
       startContact(id, pt, g.surfaces[id]);
       g.active.set(id, 0);
-      g.affected.add(id);
       if (!g.overlap.has(id)) releaseImpact(g, id);
     }
   }
@@ -771,7 +743,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     scene.trailId = -1;
     scene.active = id;
     if (id < 0) return;
-    returnPausedCloud();
     startContact(id, pt, scene.boxes[slot]);
     const now = performance.now();
     hits.set(id, now);
@@ -805,7 +776,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     const pt = g.first;
     if (g.slot < 0) {
       if (g.inCloud) {
-        returnPausedCloud();
         cloud.pulse(pt);
         settle = 1250;
         wake();
@@ -855,6 +825,12 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     cloud.reserved = null;
     cloud.begin(pt, gesture.touch, free, selection);
     gesture.grabbing = true;
+    const g = cloud.grip;
+    if (state === "playing") lockLayout(g);
+  }
+  function lockLayout(g) {
+    if (g?.surfaces && g.members.size && scene.mode === "auto")
+      beginLocalPlay();
   }
   function intercept(swept) {
     const g = gesture;
@@ -882,19 +858,19 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     guardedSlot = -1;
     if (cloud.grip?.release === null) {
       const g = cloud.grip;
-      if (g.active) {
-        for (const id of g.active.keys()) releaseImpact(g, id);
-        if (g.affected.size) manualPlay = true;
-      }
-      if (
-        g.surfaces &&
-        g.members.size &&
-        state === "playing" &&
-        scene.mode === "auto"
-      )
+      if (g.active) for (const id of g.active.keys()) releaseImpact(g, id);
+      if (state === "playing") lockLayout(g);
+      if (free && state === "paused" && g.members.size) {
         beginLocalPlay();
+        for (const cell of g.members.keys()) {
+          const id = Math.floor(cell / 25);
+          if (!scene.base || scene.base.touched.has(id)) continue;
+          adopt(id);
+          motion.rate[id] = -motion.progress[id] / config.returnMs;
+          manualPlay = true;
+        }
+      }
       cloud.release();
-      returnPausedCloud();
     }
     clearTap();
     clearTimeout(hold);

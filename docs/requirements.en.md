@@ -2,7 +2,7 @@
 
 PhiMotion author — Marklhor
 
-[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [41 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
+[Français](requirements.fr.md) · [A–Y decisions](engineering.en.md) · [42 constraints and settings](PhiMotion-constraints.en.md) · [Decisions and invariants](PhiMotion-registre.md) · [Initial FMEA](PhiMotion-review.en.md) · [UML 2](PhiMotion-gestures.puml)
 
 [Alpha.6 · Rendering, recovery and qualification](qualification.en.md)
 
@@ -29,6 +29,7 @@ Play should let visitors recognise the effect of a gesture immediately and chang
 | FP15 Intercept fragments | Precise capture on contact or when crossing a maintained press in the cloud. | F69–71, F74–75, F77–79, Q06 |
 | FP16 Keep icons readable | FC41. Paint successfully before hiding originals. SVG fallback, bounded recovery and retained playback intent. | F81–88, Q06 |
 | FP17 Follow the automatic return | FC06, FC07, FC41. Option E. Apply 75% opacity halfway and a shared 18% height margin. Preserve FP11 and manual return. | F89–92 |
+| FP18 [Alpha.7 · Grip, pause and resume](continuity.en.md) | FC42. Keep the layout stable and let free cubes return during a grip. Isolate paused gestures. | F93–114, Q06 |
 
 ## Gravity field
 
@@ -96,7 +97,7 @@ After hover or drag ends, fragment progress stays continuous. Momentum dissipate
 
 The [roadmap and residual FMEA](roadmap.md) tracks 65 functional risks and one reserved entry, seven technical items and remaining checks. It supersedes the initial progress summary. Historical review measurements describe an earlier build.
 
-FP08 · Ordinary pause freezes neighbours. Manipulated icons remain visible after reconstruction. In paused free play, a sweep or grab release also settles pre-existing fragments. Playback remains paused. Play continues from the current scene including gestures during pause. Automatic fragments transition to the manual path over 240 ms.
+FP08 · Ordinary pause freezes neighbours. Manipulated icons remain visible after reconstruction. In paused free play, only contacted icons and released source icons return. Playback remains paused. Play continues from the current scene including gestures during pause. Automatic fragments transition to the manual path over 240 ms.
 
 FP02 and FP04 · Textures change after the midpoint. Departures and arrivals remain staggered. A grip excludes landed fragments and replaced textures. FP06 uses monotonic time for contact windows and cooldown. Additional visual effects await approval.
 
@@ -106,7 +107,7 @@ FP02 and FP04 · Textures change after the midpoint. Departures and arrivals rem
 |---|---|
 | FP02, FP04, FP08 | Keep outgoing textures through the midpoint and incoming textures afterwards. A 3 s hold restores the visible slots. Early release preserves progress and the latest intent. Stop remains the explicit reset. |
 | FP03, Q06 | Evaluate the final touch segment even without intermediate events. Allow normal vertical scrolling. The first accepting row owns an outside horizontal sweep. |
-| **FP08** | Disabling input releases the active gesture. Existing local returns finish. Frozen neighbours stay in place during ordinary pause. Free play retains collective return. |
+| **FP08** | Disabling input releases the active gesture. Existing local returns finish. Frozen neighbours stay in place during ordinary pause. Free play also preserves frozen neighbours. |
 | **FP10** | On overload, assemble the visible layout directly and preserve it on recovery. Park automatic swapping with one slot while keeping local interaction available. |
 
 See [residual risks H](roadmap.md) and [UML transitions](motion.puml).

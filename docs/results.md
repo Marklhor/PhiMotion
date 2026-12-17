@@ -1,5 +1,24 @@
 # PhiMotion · Recette locale / Local qualification
 
+## 0.1.0-alpha.7 · K1–K10 · 2026-12-17
+
+[Continuité](continuity.fr.md) · [Continuity](continuity.en.md) · [AMDEC / FMEA](roadmap.md#fp18)
+
+| Contrôle / Check | Résultat local / Local result |
+|---|---|
+| Moteur / Engine | 175/175 · node --test |
+| Site PN · copie isolée / isolated snapshot | 129/129 · build · test:motion · Q06 natif et Vue, deux sens / native and Vue both ways |
+| Prise / Grip | 1 cellule, 7 icônes, 2 en réserve, 2100 × 16 ms. Cases complètes avant / après correction · Complete slots before / after fix · 5 → 6 |
+| Balayage / Sweep | 19 cases, deux sens, souris et tactile simulé / slots, both directions, mouse and emulated touch |
+| Alpha.6 → alpha.7 | Chrome Canvas logiciel / software · DPR 1 & 2 · 355 images manuelles + 550 automatiques par densité / manual + automatic frames per density · 0 écart de commandes suivies / logged command differences · 0 écart sur les échantillons de pixels / sampled pixel differences |
+| Intégration / Integration | 320–1440 px · 7–19 cases sur une ligne / slots on one row · 40 SVG · 475 dessins de fragments au pic / peak tile draws · p95 17 ms · 0 violation CSP observée / observed |
+| 100 navigations / route changes | 47 documents · 1484 nœuds / nodes · 65 écouteurs / listeners · tas JS / heap 4 597 120 → 5 086 480 octets / bytes |
+| Module de production / Production chunk | 46 232 octets / bytes · gzipSync 18 517 · cible / target 15 Ko · vigilance / watch 20 Ko |
+
+Chrome 159, essai complémentaire sur la version intermédiaire avant le dernier ajustement de Pause pendant la prise. Quatre fenêtres de 45 s, lecture puis deux pauses puis lecture. 59,93 à 60 images/s en lecture, aucun dessin de fragment détecté en pause au repos. Intervalle maximal 66,7 ms. Les mesures mémoire et la durée ne permettent pas d’exclure une fuite lente ou une récidive de R-J9-01.
+
+Chrome 159, additional run on the intermediate build before the final pause-during-grip adjustment. Four 45 s windows, playing, paused twice, then playing. 59.93–60 fps during playback, no tile draws detected at paused idle. Maximum interval 66.7 ms. Memory samples and duration cannot rule out a slow leak or recurrence of R-J9-01.
+
 ## 0.1.0-alpha.6 · J7–J10
 
 [Résultats et limites](qualification.fr.md) · [Results and limits](qualification.en.md)

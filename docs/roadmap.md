@@ -281,3 +281,32 @@ F81–F88 concernent FP16, F89–F92 concernent FP17. FC41 s’applique aux deux
 R-J9-01 · Surveillance différée des intervalles longs, cause inconnue. Aucun blocage de J10. / Long intervals remain on watch, cause unknown. No J10 blocker.
 
 La distribution et les ressources graphiques des intégrateurs sont suivies séparément. / Distribution and host artwork are tracked separately.
+
+## FP18
+
+Alpha.7 · K1–K10 · FC42 · [Français](continuity.fr.md) · [English](continuity.en.md)
+
+| AMDEC / FMEA | Risque / Risk | Contrôle / Control | Référence / Reference |
+|---|---|---|---|
+| F93 | Blocage des cubes libres / Frozen free cubes | Prise de 33,6 s / Hold for 33.6 s | tests/input.test.js |
+| F94 | Retour interrompu / Interrupted return | Six cases complètes sur sept / Six complete slots out of seven | tests/input.test.js |
+| F95 | Pause involontaire / Accidental pause | Contrôler la commande / Check playback intent | tests/input.test.js |
+| F96 | Texture remplacée / Replaced texture | Comparer les ordres / Compare layouts | tests/input.test.js |
+| F97 | Cellule dupliquée / Duplicate cell | Vérifier le masque / Check cell mask | tests/input.test.js |
+| F98 | Orbite résiduelle / Stray orbit | Restituer et recompter / Release and recount | tests/input.test.js |
+| F99 | Saut à la reprise / Resume jump | Comparer les centres / Compare centres | tests/input.test.js |
+| F100 | Temps accumulé / Time debt | Reprendre sans rattrapage / Resume without catch-up | tests/input.test.js |
+| F101 | Fuite entre instances / Cross-instance leak | Q06 dans les deux sens / Q06 both ways | check-motion-isolation.mjs |
+| F102 | Surcharge / Overload | Cadence et repos / Cadence and idle | results.md |
+| F103 | Explosion altérée / Burst regression | Comparer les départs / Compare departures | tests/geometry.test.js · results.md |
+| F104 | Étirement modifié / Changed stretching | Comparer les vols / Compare flight | tests/geometry.test.js · results.md |
+| F105 | Permutation en pause / Swap during pause | Maintenir les cases / Lock slots | tests/input.test.js |
+| F106 | Retour collectif / Collective return | Balayage partiel / Partial sweep | tests/input.test.js |
+| F107 | Retour fantôme / Ghost return | Relire après reconstruction / Resume after reassembly | tests/input.test.js |
+| F108 | Reprise interrompue / Interrupted resume | Achever les voisins / Finish neighbours | tests/input.test.js |
+| F109 | Capture involontaire / Accidental capture | Annuler le tactile provisoire / Cancel provisional touch | tests/input.test.js |
+| F110 | Bord tronqué / Clipped edge | Contrôler les deux densités / Check both densities | tests/geometry.test.js · results.md |
+| F111 | Départ excessif / Excessive edge burst | Conserver la courbe / Preserve curve | tests/geometry.test.js · results.md |
+| F112 | Chevauchement dense / Dense overlap | Balayer 19 cases / Sweep 19 slots | tests/input.test.js |
+| F113 | Voisin déplacé / Moved neighbour | Comparer les poses / Compare poses | tests/input.test.js |
+| F114 | Relance au lâcher / Release restarts playback | Vérifier la pause / Assert paused | tests/input.test.js |

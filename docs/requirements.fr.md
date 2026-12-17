@@ -2,7 +2,7 @@
 
 Auteur de PhiMotion — Marklhor
 
-[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [41 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
+[English](requirements.en.md) · [Décisions A à Y](engineering.fr.md) · [42 contraintes et paramètres](PhiMotion-contraintes.fr.md) · [Registre des décisions et invariants](PhiMotion-registre.md) · [AMDEC initiale](PhiMotion-revue.fr.md) · [UML 2](PhiMotion-gestures.puml)
 
 [Alpha.6 · Rendu, résilience et recette](qualification.fr.md)
 
@@ -29,6 +29,7 @@ Le plaisir recherché vient de la possibilité de faire un geste, d’en reconna
 | FP15 Intercepter les cubes | Prise précise au contact ou sur passage sous un appui maintenu dans le nuage. | F69–71, F74–75, F77–79, Q06 |
 | FP16 Garder les icônes lisibles | FC41. Premier dessin réussi avant masquage. Repli SVG et reprise bornée. Respecter le choix de lecture. | F81–88, Q06 |
 | FP17 Suivre le retour automatique | FC06, FC07, FC41. Proposition E. Opacité de 75 % à mi-course, marge commune de 18 % de la hauteur. Préserver FP11 et le retour manuel. | F89–92 |
+| FP18 [Alpha.7 · Prise, pause et reprise](continuity.fr.md) | FC42. Pendant la prise, conserver l’ordre et laisser rentrer les cubes libres. En pause, isoler les gestes. | F93–114, Q06 |
 
 ## Champ gravitationnel
 
@@ -96,7 +97,7 @@ Exécuter le scénario avec deux moteurs natifs puis deux composants Vue utilisa
 
 La [feuille de route et AMDEC résiduelle](roadmap.md) conserve les 65 risques fonctionnels et une entrée réservée, les 7 points techniques et les conditions de reprise. Elle remplace le bilan initial. Les mesures de la revue historique ne décrivent pas la version courante.
 
-FP08 · En pause classique, les voisins restent figés. Une icône manipulée reste visible après reconstruction. En pause avec jeu libre, le balayage ou le relâchement du nuage ramène aussi les fragments suspendus en début de geste. La lecture reste en pause. Lecture reprend la scène courante, y compris les gestes réalisés pendant la pause. La transition des fragments automatiques vers le geste dure 240 ms.
+FP08 · En pause classique, les voisins restent figés. Une icône manipulée reste visible après reconstruction. En pause avec jeu libre, seules les icônes touchées et celles dont on libère les cubes reviennent. La lecture reste en pause. Lecture reprend la scène courante, y compris les gestes réalisés pendant la pause. La transition des fragments automatiques vers le geste dure 240 ms.
 
 FP02 et FP04 · Un changement de texture a lieu après le milieu du cycle. Les départs et arrivées restent décalés. La capture exclut les fragments revenus et les textures remplacées. FP06 utilise le temps monotone pour les fenêtres de contacts et de récupération. Les effets visuels supplémentaires attendent validation.
 
@@ -106,7 +107,7 @@ FP02 et FP04 · Un changement de texture a lieu après le milieu du cycle. Les d
 |---|---|
 | FP02, FP04, FP08 | Avant ou au milieu du cycle, conserver les textures sortantes. Ensuite, conserver les entrantes. Le maintien de 3 s reconstruit dans les cases visibles. Un relâchement partiel garde la progression et la dernière intention. Stop reste la remise à zéro volontaire. |
 | FP03, Q06 | Arbitrer le segment tactile final même sans mouvement intermédiaire. En mode normal laisser défiler verticalement. Un balayage horizontal extérieur appartient à la première rangée qui l’accepte. |
-| **FP08** | Désactiver les entrées libère le geste en cours. Les retours locaux engagés se terminent. Les voisins figés restent à leur place en pause classique. Le jeu libre conserve le retour collectif. |
+| **FP08** | Désactiver les entrées libère le geste en cours. Les retours locaux engagés se terminent. Les voisins figés restent à leur place en pause classique. Le jeu libre respecte aussi les voisins figés. |
 | **FP10** | En surcharge, assembler directement la disposition visible. Ne pas attendre la reprise pour restaurer un ordre précédent. Avec une seule case, mettre la permutation au repos et conserver le jeu local. |
 
 Voir les [risques résiduels H](roadmap.md) et les [transitions UML](motion.puml).

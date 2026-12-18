@@ -14,7 +14,18 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ("LICENSE", "README.md", "README.fr.md", "package.json",
-           "src/cloud.js", "src/domain.js", "src/index.js", "src/render.js")
+           "src/cloud.js",
+           "src/configuration.js",
+           "src/cube.js",
+           "src/domain.js",
+           "src/index.js",
+           "src/lifecycle.js",
+           "src/math.js",
+           "src/motion.js",
+           "src/projection.js",
+           "src/quality.js",
+           "src/render.js",
+           "src/texture.js")
 LIMIT = 16 * 1024 * 1024
 
 

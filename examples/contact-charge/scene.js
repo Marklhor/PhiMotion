@@ -1,26 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-import {golden,clamp,smooth,random,flightDistance,explosion} from '../../src/domain.js';
-import {createElectricity,electricalResponse} from './conductivity.mjs';
+import { createFrameLoop } from "../../src/lifecycle.js";
+import { corners as vertices } from "../../src/projection.js";
+import { clamp, smooth, golden, random } from "../../src/math.js";
+import { flightDistance, explosion } from "../../src/motion.js";
+import { chargeRanges, ranges, createSceneOptions, presets } from "./settings.js";
+import {electricalResponse} from './conductivity.mjs';
 import {createResidualCharge} from './residual-charge.mjs';
 import {createCascade} from './cascade.mjs';
 
-const chargeRanges={chargeMs:[300,5000,1350],pressurePercent:[5,100,35],decayMs:[50,1500,350],blastPercent:[10,150,100],glowPercent:[0,150,95],
- residualMs:[0,5000,1500],releasePercent:[0,100,95],transferPercent:[0,50,35],
- wallPercent:[0,100,85],buttonPercent:[0,100,90],contactPercent:[0,100,6],afterglowPercent:[0,150,90],
- strikeThresholdPercent:[0,100,24],strikePercent:[0,150,62],kickPercent:[0,150,80],
- chainLimit:[0,10,4],reachPercent:[100,500,240],delayMs:[40,400,110],
- propagationPercent:[0,100,80],relayPercent:[1,100,35],cooldownMs:[100,3000,850],
- pulseMs:[80,700,295],pulsePercent:[0,150,88],arcPercent:[0,150,90],blastRays:[0,24,9],fanAngle:[15,180,82],fanReachPercent:[50,400,240],fanTrailPercent:[0,100,24],fanStaggerPercent:[0,65,31],fanLightPercent:[0,150,104],fanMs:[100,800,355]};
-function chargeOptions({enabled=false,...input}={}){
- if(typeof enabled!=='boolean')throw new TypeError('charge.enabled');
- const out={enabled};
- for(const [k,[lo,hi,base]] of Object.entries(chargeRanges)){
-  const n=input[k]===undefined?base:input[k];
-  if(!Number.isInteger(n)||n<lo||n>hi)throw new RangeError(k);
-  out[k]=n
- }
- return Object.freeze(out)
-}
+
 function supportCharge(){
  let cfg,conduct,state,cascade,energy;
  function clear(){state=null;cascade?.clear();energy?.clear()}
@@ -230,31 +218,7 @@ function supportCharge(){
   advance(ms){if(!game)clear();else if(game.release)cascade?.clear();else cascade?.advance(ms*rate,game.bodies,Math.min(tw,th),hold?.body)},get level(){return state?.q??0}}
 }
 
-const ranges=Object.freeze({
- intensityPercent:[0,160,105],arcIntensityPercent:[0,160,105],lengthPercent:[30,190,135],obstacleIntensityPercent:[0,160,105],obstacleLengthPercent:[30,190,135],branches:[0,7,3],
- durationMs:[90,650,310],reflectionPercent:[0,150,65],particles:[0,25,8],contactRays:[0,18,10]
-});
-function createSceneOptions({speedPercent=100,impacts={},charge,electricity}={}){
- const check=(name,value,min,max)=>{
-  if(!Number.isInteger(value)||value<min||value>max)throw new RangeError(name);
-  return value
- };
- const {enabled=false,style='fusion'}=impacts;
- if(typeof enabled!=='boolean'||!['arc','fusion','arcEdges','arcFusion'].includes(style))throw new TypeError('impacts');
- const options={enabled,style};
- for(const [name,[min,max,initial]] of Object.entries(ranges))
-  options[name]=check(name,impacts[name]===undefined?({arcIntensityPercent:options.intensityPercent,obstacleIntensityPercent:options.arcIntensityPercent,obstacleLengthPercent:options.lengthPercent}[name]??initial):impacts[name],min,max);
- return Object.freeze({charge:chargeOptions(charge),electricity:createElectricity(electricity??materialDefaults),speedPercent:check('speedPercent',speedPercent,0,100),impacts:Object.freeze(options)})
-}
-const personal={enabled:true,style:'arc',intensityPercent:47,lengthPercent:57,branches:0,durationMs:324,reflectionPercent:26,particles:17};
-const materialDefaults={materials:{insulator:0,stone:35,steel:80,neutral:100,alloy:120,copper:160},bindings:{orange:'neutral',blue:'alloy',button:'copper',left:'steel',right:'steel',top:'steel',bottom:'steel'}};
-const presets=Object.freeze([
- createSceneOptions({speedPercent:71,charge:{enabled:true},electricity:{...materialDefaults,enabled:true},impacts:{enabled:true,style:'fusion',arcIntensityPercent:134,lengthPercent:138,obstacleIntensityPercent:160,obstacleLengthPercent:190,branches:1}}),
- ...['arcEdges','arcFusion'].map(style=>createSceneOptions({speedPercent:71,impacts:{...personal,style}})),
- createSceneOptions({impacts:{enabled:true}}),
- createSceneOptions({speedPercent:71,impacts:personal}),
- createSceneOptions({speedPercent:71,impacts:{...personal,style:'fusion'}})
-]);
+
 const sides=[[0,1,2,3],[1,5,6,2],[4,0,3,7],[3,2,6,7],[4,5,1,0],[5,4,7,6]];
 function surface(P,fn){
  for(const f of sides){
@@ -465,7 +429,7 @@ const effects=impactRenderer(presets[0]);
 const $=s=>document.querySelector(s),stage=$('main'),card=$('article'),canvas=$('canvas'),g=canvas.getContext('2d'),texture=document.createElement('canvas'),b=texture.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const options={gravityStrength:1,gravitySoftening:.15,gravityFalloff:1.6};
-let paper,w,h,x,y,cw,ch,tw,th,d,pieces=[],order=[],frame=0,start=0,ready=false,seen=false,visible=false;
+let paper,w,h,x,y,cw,ch,tw,th,d,pieces=[],order=[],start=0,ready=false,seen=false,visible=false;
 function rect(el){const a=el.getBoundingClientRect(),r=card.getBoundingClientRect();return [a.left-r.left,a.top-r.top,a.width,a.height]}
 function box(x,y,w,h,r,fill,stroke){
  b.beginPath();b.roundRect(x+.5,y+.5,w-1,h-1,r);b.fillStyle=fill;b.fill();b.lineWidth=1;b.strokeStyle=stroke;b.stroke()
@@ -527,7 +491,7 @@ function scheduleFractures(){
  }
  for(const p of pieces)p.delay=.58*(p.delay/time);
 }
-const vertices=[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]];
+
 const faces=[[0,1,3],[1,5,2],[4,0,7],[3,2,7],[4,5,0],[5,4,6]];
 function paint(p){
  const {motion:u,i,sx,sy,px,py}=p;
@@ -784,7 +748,7 @@ function render(){
 }
 function reset(){
  effects?.clear();overload.clear();
- cancelAnimationFrame(frame);frame=0;running=false;releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
+ frames.park();running=false;releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
  if(g){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height)}
 }
 const speed=$('#speed');
@@ -1303,8 +1267,9 @@ speed.oninput=()=>{
  rate=speed.valueAsNumber/100;if(!rate)releaseHold();
  const label=rate?speed.value+' %':'Arrêt';
  $('output').textContent=label;speed.setAttribute('aria-valuetext',label);
- if(running){cancelAnimationFrame(frame);tick(previous)}
+ if(running){frames.park();tick(previous)}
 };
+const frames=createFrameLoop(tick,()=>running);
 function tick(now){
  advance(now);
  let amount;
@@ -1323,11 +1288,11 @@ function tick(now){
   amount=elapsed<9000?clamp(elapsed/9000):1-clamp((elapsed-returnAt)/5500)
  }
  for(const p of pieces)p.u=clamp((amount-p.delay)/.42);
- try{render();frame=rate?requestAnimationFrame(tick):0}catch{reset();ready=false}
+ try{render();if(rate)frames.wake()}catch{reset();ready=false}
 }
 function play(){
  if(!ready||reduce.matches||document.hidden)return;
- running=true;elapsed=0;previous=start=performance.now();frame=requestAnimationFrame(tick)
+ running=true;elapsed=0;previous=start=performance.now();frames.wake()
 }
 reduce.addEventListener('change',reset);
 document.onvisibilitychange=()=>{if(document.hidden)reset()};
@@ -1444,7 +1409,7 @@ $('#export').onclick=()=>{
 configure(presets[0]);
 $('#six').onclick=()=>{
  if(!ready||reduce.matches)return;
- reset();play();cancelAnimationFrame(frame);elapsed=10600;tick(previous)
+ reset();play();frames.park();elapsed=10600;tick(previous)
 };
 $('#replay').onclick=()=>{reset();play()};
 init().catch(reset);

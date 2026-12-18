@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createFrameLoop } from "./lifecycle.js";
 import {
   cycleProgress,
   updateTurn,
@@ -81,8 +82,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   // Initial page composition can span several refreshes. Start measuring
   // sustained playback only after the first five frames, without delaying input.
   let startupFrames = 5;
-  let frame = 0,
-    last = null,
+  let last = null,
     visible = true,
     state = "playing",
     gesture,
@@ -399,10 +399,11 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       else console.error(error);
     }
   }
-  function wake() {
-    if (!lost && !frame && visible && !document.hidden && !abort.signal.aborted)
-      frame = requestAnimationFrame(step);
-  }
+  const frames = createFrameLoop(
+    step,
+    () => !lost && visible && !document.hidden && !abort.signal.aborted,
+  );
+  const { wake } = frames;
   let autoplayTimer;
   function clearDelay() {
     clearTimeout(autoplayTimer);
@@ -458,7 +459,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     set(state);
   }
   function step(now) {
-    frame = 0;
     if (autoplayTimer && !gesture && !rewind) {
       draw();
       last = null;
@@ -922,8 +922,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     });
   }
   function park() {
-    cancelAnimationFrame(frame);
-    frame = 0;
+    frames.park();
     last = null;
   }
   function clearBrush() {
@@ -960,6 +959,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   }
   function dispose() {
     if (abort.signal.aborted) return;
+    frames.dispose();
     abort.abort();
     clearDelay();
     park();

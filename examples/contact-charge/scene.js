@@ -2,10 +2,15 @@
 import {golden,clamp,smooth,random,flightDistance,explosion} from '../../src/domain.js';
 import {createElectricity,electricalResponse} from './conductivity.mjs';
 import {createResidualCharge} from './residual-charge.mjs';
+import {createCascade} from './cascade.mjs';
 
 const chargeRanges={chargeMs:[300,5000,1350],pressurePercent:[5,100,35],decayMs:[50,1500,350],blastPercent:[10,150,100],glowPercent:[0,150,95],
  residualMs:[0,5000,1500],releasePercent:[0,100,95],transferPercent:[0,50,35],
- wallPercent:[0,100,85],buttonPercent:[0,100,90],contactPercent:[0,100,6],afterglowPercent:[0,150,90]};
+ wallPercent:[0,100,85],buttonPercent:[0,100,90],contactPercent:[0,100,6],afterglowPercent:[0,150,90],
+ strikeThresholdPercent:[0,100,24],strikePercent:[0,150,62],kickPercent:[0,150,80],
+ chainLimit:[0,10,4],reachPercent:[100,500,240],delayMs:[40,400,110],
+ propagationPercent:[0,100,80],relayPercent:[1,100,35],cooldownMs:[100,3000,850],
+ pulseMs:[80,700,295],pulsePercent:[0,150,88],arcPercent:[0,150,90],blastRays:[0,24,9],fanAngle:[15,180,82],fanReachPercent:[50,400,240],fanTrailPercent:[0,100,24],fanStaggerPercent:[0,65,31],fanLightPercent:[0,150,104],fanMs:[100,800,355]};
 function chargeOptions({enabled=false,...input}={}){
  if(typeof enabled!=='boolean')throw new TypeError('charge.enabled');
  const out={enabled};
@@ -17,12 +22,13 @@ function chargeOptions({enabled=false,...input}={}){
  return Object.freeze(out)
 }
 function supportCharge(){
- let cfg,conduct,state,burst,energy;
- function clear(){state=burst=null;energy?.clear()}
+ let cfg,conduct,state,cascade,energy;
+ function clear(){state=null;cascade?.clear();energy?.clear()}
  function configure(options){
   clear();conduct=options.electricity;
   cfg=options.impacts.enabled&&conduct.enabled&&options.charge.enabled?options.charge:null;
-  energy=cfg?createResidualCharge(cfg):null
+  energy=cfg?createResidualCharge(cfg):null;
+  cascade=cfg?createCascade(cfg,energy,o=>conduct.materials[conduct.bindings[o.id%5===2?"blue":"orange"]]??100):null
  }
  const X=a=>a.cx+a.x,Y=a=>a.cy+a.y;
  function touch(a,b,gap){
@@ -84,7 +90,7 @@ function supportCharge(){
   state.q+=dt*1000*force*(gain/100)/cfg.chargeMs;
   if(state.q<1)return;
   const angle0=Math.atan2(sy,sx);
-  burst={x:X(a),y:Y(a),age:0,angle0};
+  cascade.start(a,members,angle0);
   for(const o of members)energy.take(o);
   releaseHold();
   members.sort((p,q)=>sy*(X(p)-X(q))-sx*(Y(p)-Y(q)));
@@ -97,7 +103,7 @@ function supportCharge(){
  function draw(){
   if(!cfg||!game)return;
   const q=state?.hold===hold&&state?.links.length?state.q:0;
-  if(!q&&!burst&&!energy.size)return;
+  if(!q&&!cascade.pulses.size&&!energy.size)return;
   const u=Math.min(tw,th);
   g.save();g.lineCap='round';
   function stroke(alpha){
@@ -163,14 +169,53 @@ function supportCharge(){
    });
    stroke(e.q*cfg.afterglowPercent/100*p.opacity*game.fade)
   }
-  if(burst){
-   const {x,y,angle0,age}=burst,t=age/350;
+  for(const [a,pulse] of cascade.pulses){
+   const p=pieces[a.id],P=p?.projected;
+   if(!P||!p.motion||!p.opacity||!a.alive)continue;
+   const t=clamp((cascade.time-pulse.at)/cfg.pulseMs);
+   const light=(1-t)**2*pulse.strength*p.opacity;
    g.beginPath();
-   for(let i=0;i<18;i++){
-    const r=u*(.4+3*t)*(1+.25*Math.sin(i*31)),angle=angle0-Math.PI/4+i*Math.PI/34;
-    for(const f of [.48,1])g[f===1?'lineTo':'moveTo'](x+r*f*Math.cos(angle),y+r*f*Math.sin(angle))
+   surface(P,f=>{
+    g.moveTo(...P[f[0]]);
+    for(let i=1;i<4;i++)g.lineTo(...P[f[i]]);
+    g.closePath()
+   });
+   g.globalAlpha=clamp(.38*light*cfg.pulsePercent/100);
+   g.fillStyle='#78deff';g.fill();
+   stroke(light*cfg.pulsePercent/100);
+   if(cfg.blastRays&&pulse.angle!==undefined){
+    const sample=i=>.5+.5*Math.sin(i*2.39996+i*i*.137+a.id*17.71);
+    const age=(cascade.time-pulse.at)/cfg.fanMs;
+    for(let i=0;i<cfg.blastRays;i++){
+     const delay=sample(i+7)*cfg.fanStaggerPercent/100;
+     const s=(age-delay)/(1-delay);
+     if(s<=0||s>=1)continue;
+     const angle=pulse.angle+((i+.2+.6*sample(i))/cfg.blastRays-.5)*cfg.fanAngle*Math.PI/180;
+     const dx=Math.cos(angle),dy=Math.sin(angle),size=u*cfg.fanReachPercent/100;
+     const r=size*(.58+.62*sample(i+5))*(1-(1-s)**2);
+     const turn=(sample(i+14)-.5)*u*.42*s*s;
+     const x=pulse.x+r*dx-turn*dy,y=pulse.y+r*dy+turn*dx;
+     const len=Math.min(r,u*cfg.fanTrailPercent/100*(.48+sample(i+11))*(1-s*s));
+     const opacity=clamp(cfg.fanLightPercent/100*pulse.strength*(1-s)**.85*Math.min(1,s*9));
+     g.globalAlpha=opacity;g.lineWidth=Math.max(.85,u*.037);
+     g.strokeStyle=i%4?'#64d6ff':'#ffb564';
+     g.beginPath();g.moveTo(x-dx*len,y-dy*len);g.quadraticCurveTo(x-dx*len*.45-dy*turn*.23,y-dy*len*.45+dx*turn*.23,x,y);g.stroke();
+     g.fillStyle='#ebfbff';g.beginPath();g.arc(x,y,Math.max(.6,u*.025*(1-s)),0,Math.PI*2);g.fill()
+    }
    }
-   stroke(1-t)
+   const b=pulse.b,Q=b&&pieces[b.id]?.projected;
+   if(!Q||!b.alive||!cfg.arcPercent)continue;
+   const ax=X(a),ay=Y(a),bx=X(b),by=Y(b);
+   if(Math.hypot(ax-bx,ay-by)>u*cfg.reachPercent/100)continue;
+   const A=anchor(P,bx,by),B=anchor(Q,ax,ay);
+   if(!A||!B)continue;
+   const [x,y]=locate(P,A),[z,v]=locate(Q,B);
+   g.beginPath();g.moveTo(x,y);
+   for(let i=1;i<7;i++){
+    const phase=i*4.3+a.id+Math.floor(t*5),r=u*.105*(1-t)*Math.sin(Math.PI*i/7);
+    g.lineTo(x+(z-x)*i/7+Math.sin(phase)*r,y+(v-y)*i/7+Math.cos(phase*1.7)*r)
+   }
+   g.lineTo(z,v);stroke(light*cfg.arcPercent/100)
   }
   g.restore()
  }
@@ -180,14 +225,14 @@ function supportCharge(){
    state=null
   },
   residual(body){return energy?.read(body)??0},
-  contact(event,gain,power){if(!game.release)energy?.contact(event,gain,power)},
+  contact(event,gain,power){if(!game.release)return energy?.contact(event,gain,power,()=>cascade.strike(event,gain,power,Math.min(tw,th),hold?.body))},
   decay(ms,apart){energy?.advance(ms,apart)},
-  advance(ms){if(!game)clear();else if(burst&&(burst.age+=ms)>=350)burst=null},get level(){return state?.q??0}}
+  advance(ms){if(!game)clear();else if(game.release)cascade?.clear();else cascade?.advance(ms*rate,game.bodies,Math.min(tw,th),hold?.body)},get level(){return state?.q??0}}
 }
 
 const ranges=Object.freeze({
  intensityPercent:[0,160,105],arcIntensityPercent:[0,160,105],lengthPercent:[30,190,135],obstacleIntensityPercent:[0,160,105],obstacleLengthPercent:[30,190,135],branches:[0,7,3],
- durationMs:[90,650,310],reflectionPercent:[0,150,65],particles:[0,25,8]
+ durationMs:[90,650,310],reflectionPercent:[0,150,65],particles:[0,25,8],contactRays:[0,18,10]
 });
 function createSceneOptions({speedPercent=100,impacts={},charge,electricity}={}){
  const check=(name,value,min,max)=>{
@@ -236,7 +281,7 @@ function impactRenderer(initial){
   const scene=createSceneOptions(options),v=scene.impacts;
   conductivity=scene.electricity;
   cfg={enabled:v.enabled,style:v.style,wallLight:v.obstacleIntensityPercent,wallLength:v.obstacleLengthPercent,arcLight:v.arcIntensityPercent,light:v.intensityPercent,length:v.lengthPercent,
-   forks:v.branches,life:v.durationMs,reflection:v.reflectionPercent,dots:v.particles};
+   forks:v.branches,life:v.durationMs,reflection:v.reflectionPercent,dots:v.particles,rays:v.contactRays};
  }
  configure(initial);
 function discharge(c,P,Q,A,B,u,t,mode,power,e){
@@ -307,8 +352,8 @@ function discharge(c,P,Q,A,B,u,t,mode,power,e){
  if((mode==='fusion'||mode==='arcFusion')&&!e.broken){
   const k=clamp(1-t*2.35)*reach*(mode==='arcFusion'?.55*smooth(clamp((power-.68)/.32)):1);
   if(k){light(x,y,u*.65,k);const rays=new Path2D();
-   for(let i=0;i<10;i++){
-    const a=i*Math.PI/5+.23,r=u*(.24+.52*noise(i))*Math.sqrt(k);
+   for(let i=0;i<cfg.rays;i++){
+    const a=i*Math.PI*2/cfg.rays+.23,r=u*(.24+.52*noise(i))*Math.sqrt(k);
     rays.moveTo(x,y);rays.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)
    }electric(rays,k)}
  }
@@ -342,7 +387,7 @@ function impact(a,b,x,y,nx,ny,speed,kind='pair'){
  const role=b?cubeRole(b.id):kind==='button'?'button':nx<0?'left':nx>0?'right':ny<0?'top':'bottom';
  const response=electricalResponse(conductivity,cubeRole(a.id),role);
  if(!response.gain)return;
- overload.contact({a,b,nx,ny,kind},response.gain,power);
+ if(overload.contact({a,b,nx,ny,kind},response.gain,power))return;
  if(power<.095)return;
  const key=a.id*128+(b?b.id:kind==='button'?120:nx<0?121:nx>0?122:ny<0?123:124);
  const old=locks.get(key);
@@ -1297,7 +1342,7 @@ async function init(){
  },{threshold:.12}).observe(stage)
 }
 const profile=$('#profile'),saved=presets.slice(),tuningPanel=$('#tuning');
-const labels=['Intensité des effets','Intensité de l’arc','Longueur de l’arc','Intensité · obstacles','Longueur · obstacles','Branches','Durée','Reflets','Particules'];
+const labels=['Intensité des effets','Intensité de l’arc','Longueur de l’arc','Intensité · obstacles','Longueur · obstacles','Branches','Durée','Reflets','Particules','Rayons des chocs'];
 const roles={button:'Bouton',orange:'Cubes orange',blue:'Cubes bleus',left:'Paroi gauche',right:'Paroi droite',top:'Plafond',bottom:'Sol'};
 const materialNames={insulator:'Isolant',stone:'Pierre',steel:'Acier',neutral:'Référence',alloy:'Alliage',copper:'Cuivre'};
 const roleInput=$('#role'),materialInput=$('#material');
@@ -1309,7 +1354,8 @@ function showMaterials(open){
 }
 $('#visualTab').onclick=()=>showMaterials(false);
 $('#materialTab').onclick=()=>showMaterials(true);
-const chargeLabels=['Charge à pleine pression','Poussée requise','Décharge','Force de projection','Lumière','Durée résiduelle','Charge au lâcher','Transfert entre cubes','Conservation · paroi','Conservation · bouton','Seuil électrique','Lueur résiduelle'];
+const chargeLabels=['Charge à pleine pression','Poussée requise','Décharge','Force de projection','Lumière','Durée résiduelle','Charge au lâcher','Transfert entre cubes','Conservation · paroi','Conservation · bouton','Seuil électrique','Lueur résiduelle',
+ 'Seuil de frappe','Énergie du choc','Force de projection','Nombre de relais','Portée en tailles de cube','Délai entre relais','Énergie transmise','Seuil de relais','Temps de repos','Durée lumineuse','Éclat des faces','Arcs entre cubes','Éclats par éventail','Ouverture','Portée','Longueur des éclats','Décalage des départs','Luminosité','Durée de l’éventail'];
 function setCharge(k,v){
  const o=current();configure({...o,charge:{...o.charge,[k]:v}})
 }
@@ -1317,7 +1363,7 @@ $('#chargeEnabled').onchange=e=>setCharge('enabled',e.target.checked);
 Object.entries(chargeRanges).forEach(([k,[min,max]],i)=>{
  const l=document.createElement('label'),input=document.createElement('input');
  input.type='range';input.min=min;input.max=max;input.id=k;
- l.append(chargeLabels[i],document.createElement('span'),input);$(i<5?'#chargePanel':'#residualPanel').append(l);
+ l.append(chargeLabels[i],document.createElement('span'),input);$(i<5?'#chargePanel':i<12?'#residualPanel':i<24?'#cascadePanel':'#fanPanel').append(l);
  input.oninput=()=>setCharge(k,input.valueAsNumber)
 });
 function refreshMaterials(){
@@ -1325,7 +1371,7 @@ function refreshMaterials(){
  $('#chargeEnabled').checked=c.enabled;
  for(const k of Object.keys(chargeRanges)){
   const input=$('#'+k);input.value=c[k];
-  input.parentElement.querySelector('span').textContent=c[k]+(k.endsWith('Ms')?' ms':' %')
+  input.parentElement.querySelector('span').textContent=c[k]+(k.endsWith('Ms')?' ms':k==='fanAngle'?'°':['chainLimit','blastRays'].includes(k)?'':' %')
  }
  const {electricity:e,impacts}=saved[selected],role=roleInput.value,key=e.bindings[role];
  $('#conduct').checked=e.enabled;

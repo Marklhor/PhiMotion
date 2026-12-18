@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Stored charge is scene-local. Only deliberate compression injects energy.
+// Stored charge is scene-local. A distinct impact may amplify an existing charge.
 export function createResidualCharge(options){
  const levels=new Map(),contacts=new Map();
  const read=body=>levels.get(body)?.q??0;
@@ -15,7 +15,7 @@ export function createResidualCharge(options){
   levels.delete(body);
   return q
  }
- function contact(event,gain,power){
+ function contact(event,gain,power,onStrike){
   const {a,b,kind,nx,ny}=event;
   if(!levels.size||power<=0||power*100<options.contactPercent)return;
   const key=b?[Math.min(a.id,b.id),Math.max(a.id,b.id)].join(':'):
@@ -29,7 +29,9 @@ export function createResidualCharge(options){
    store(a,qa*ratio,levels.get(a).life);
    return
   }
-  if(!gain||!options.transferPercent)return;
+  if(!gain)return;
+  if(onStrike?.())return true;
+  if(!options.transferPercent)return;
   const [from,to]=qa>qb?[a,b]:[b,a];
   const delta=Math.abs(qa-qb)*Math.min(.5,options.transferPercent*gain/100);
   if(!delta)return;
@@ -46,6 +48,6 @@ export function createResidualCharge(options){
    e.q*=1-ms/e.life;e.life-=ms
   }
  }
- return {read,store,release,take,contact,advance,entries:()=>levels.entries(),get size(){return levels.size},
+ return {read,store,boost(body,q){if(levels.has(body))store(body,q,levels.get(body).life)},release,take,contact,advance,entries:()=>levels.entries(),get size(){return levels.size},
   clear(){levels.clear();contacts.clear()}}
 }

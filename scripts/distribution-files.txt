@@ -41,6 +41,8 @@ docs/roadmap.md
 examples/contact-charge/README.md
 examples/contact-charge/cascade.mjs
 examples/contact-charge/conductivity.mjs
+examples/contact-charge/contacts.js
+examples/contact-charge/contacts.test.js
 examples/contact-charge/index.html
 examples/contact-charge/residual-charge.mjs
 examples/contact-charge/residual-charge.test.mjs

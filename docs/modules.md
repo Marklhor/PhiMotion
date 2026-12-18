@@ -25,3 +25,15 @@ The public entry point remains src/index.js. Existing internal domain.js imports
 - O12 — node --test checks internal contracts and isolation. The npm package includes src modules only alongside metadata, licence and guides. The full project retains the electrical demo.
 
 Before adoption, update the site's source inventory and verify each digest against an approved reference. Never substitute these files under an existing release identifier.
+
+## O13 — Collisions entre cubes
+
+Le module expérimental examples/contact-charge/contacts.js reste optionnel et extérieur à l’API publique. Il dépend uniquement de math.js. Chaque partie crée son propre solveur avec createContacts. Les dimensions sont celles d’un fragment en pixels CSS. Recréer le solveur si elles changent. Le tableau de tri est privé à la partie.
+
+Après chaque déplacement, prepareBody calcule les axes et l’inertie. contactsStep résout les chocs dans l’ordre des identifiants par paire. La scène fournit la prise courante, le rappel d’impact, les contraintes des parois et la règle de dégagement près du bouton. Elle conserve le pas de temps, la restitution des cubes à la carte et les effets électriques. Les options par défaut préservent les réglages O12. Le module ne charge ni Canvas ni Vue.
+
+## O13 — Cube collisions
+
+The experimental examples/contact-charge/contacts.js module is optional and outside the public API. It imports only math.js. Each game creates its own solver with createContacts. Dimensions are fragment sizes in CSS pixels. Recreate the solver if they change. Each game owns its sorting buffer.
+
+After movement, prepareBody computes axes and inertia. contactsStep resolves each pair in ID order. The scene supplies the current grip, impact callback, boundary constraints and clearance rule near the button. The scene owns time stepping, return to the card and electrical effects. Defaults preserve O12 tuning. The module requires neither Canvas nor Vue.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createContacts, contact, physicalDepth, radius } from "./contacts.js";
 import { createFrameLoop } from "../../src/lifecycle.js";
 import { corners as vertices } from "../../src/projection.js";
 import { clamp, smooth, golden, random } from "../../src/math.js";
@@ -763,11 +764,13 @@ function phase(){
 }
 function startGame(now){
  const [left,top,width,height]=rect($('a'));
- game={sorted:[],dwell:new Float32Array(pieces.length**2),button:{cx:x+left+width/2,cy:y+top+height/2,rx:width/2-14,ry:height/2-14},fade:0,active:[],last:now,age:0,release:null,bodies:pieces.map(p=>({
+ game={dwell:new Float32Array(pieces.length**2),button:{cx:x+left+width/2,cy:y+top+height/2,rx:width/2-14,ry:height/2-14},fade:0,active:[],last:now,age:0,release:null,bodies:pieces.map(p=>({
   id:p.i,drive:0,spin:p.spin,yaw:p.yaw,z:p.z,motion:p.motion,edges:new Float64Array(12),roll:0,turn:0,cx:p.px,cy:p.py,x:0,y:0,vx:0,vy:0,angle:0,omega:0,lift:0,
   alive:p.opacity>=settings.minOpacity&&p.motion>0,
   visible:p.opacity>=settings.minOpacity,seed:p.i*golden
  }))};
+ game.contacts=createContacts({game,width:tw,height:th,heldBody:()=>hold?.body,
+  impact:effects?.impact,walls,preferVertical});
 }
 function displace(p){
  const a=game.bodies[p.i];
@@ -776,10 +779,7 @@ function displace(p){
  p.px=a.cx+a.x;p.py=a.cy+a.y;p.spin+=a.angle;p.roll=a.roll;
  p.motion=Math.max(p.motion,.27*a.lift);
  p.opacity+=(1-p.opacity)*a.lift;
- p.z=physicalDepth(a)
-}
-function physicalDepth(a){
- return a.z+a.lift*(.42+.20*Math.sin(a.seed+a.angle*.45)+.20*Math.tanh(Math.hypot(a.x,a.y)/tw))
+ p.z=physicalDepth(a,tw)
 }
 function position(e){
  const rect=stage.getBoundingClientRect();
@@ -897,99 +897,13 @@ for(const type of ['pointermove','pointerdown'])stage.addEventListener(type,hove
 for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,e=>{if(hold?.id===e.pointerId)releaseHold(e.type==='pointerup')});
 stage.addEventListener('pointerleave',()=>{sample=null});
 window.addEventListener('blur',()=>releaseHold());
-// Projected-box contacts. Each silhouette is the sum of three projected half-edges.
-const contact=Object.freeze({
- enabled:true,heldMass:2.8,restitution:.65,heldRestitution:.76,
- wall:.50,friction:.16,slop:.010,depth:.58,grace:.22,iterations:10,hz:120
-});
-function prepareBody(a){
- const r=a.spin+a.angle,ax=Math.sin(r*.85)*.52,ay=Math.sin(r)*.6+a.yaw,az=.28*r+a.roll;
- const c=Math.cos(az),s=Math.sin(az),u=Math.sin(ax),v=Math.cos(ay),t=Math.sin(ay);
- const depth=Math.min(tw,th)*smooth(clamp(4*Math.max(a.motion,.27*a.lift)));
- const e=a.edges;
- function edge(j,x,y){
-  const X=(x*c-y*s)*.5,Y=(x*s+y*c)*.5,L=Math.hypot(X,Y);
-  e[j]=X;e[j+1]=Y;e[j+2]=L>.001?-Y/L:0;e[j+3]=L>.001?X/L:0
- }
- edge(0,tw*v,tw*t*u);edge(4,0,th*Math.cos(ax));edge(8,depth*t,-depth*v*u);
- a.hx=radius(e,1,0);a.hy=radius(e,0,1);
- a.inv=hold?.body===a?1/contact.heldMass:1;
- a.inertia=12*a.inv/(tw*tw+th*th+depth*depth);
- a.layer=physicalDepth(a);
-}
-function radius(e,x,y){
- return Math.abs(e[0]*x+e[1]*y)+Math.abs(e[4]*x+e[5]*y)+Math.abs(e[8]*x+e[9]*y)
-}
-// Position of the supporting edge or corner along the contact tangent.
-function lever(e,x,y){
- let arm=0;
- for(let k=0;k<12;k+=4){
-  const dot=e[k]*x+e[k+1]*y;
-  if(Math.abs(dot)>.0001)arm+=Math.sign(dot)*(e[k+1]*x-e[k]*y)
- }
- return arm
-}
-function collide(a,b,step){
- const held=hold?.body===a||hold?.body===b;
- const across=!held&&Math.abs(a.layer-b.layer)>contact.depth;
- const separation=(game.release?.strength??1)*(across?smooth(clamp((game.dwell[a.id*game.bodies.length+b.id]-contact.grace)/.20)):1);
- if(!separation)return;
- const dx=b.cx+b.x-a.cx-a.x,dy=b.cy+b.y-a.cy-a.y;
- const sx=step?b.x-b.oldX-a.x+a.oldX:0,sy=step?b.y-b.oldY-a.y+a.oldY:0;
- if(Math.abs(dx)>a.hx+b.hx+Math.abs(sx)||Math.abs(dy)>a.hy+b.hy+Math.abs(sy))return;
- let enter=-Infinity,exit=1,ex=0,ey=0,nx=0,ny=0,overlap=Infinity;
- // Swept separating axes for translation, orientation refreshed every substep.
- for(let k=0;k<6;k++){
-  const e=k<3?a.edges:b.edges,j=(k%3)*4;
-  const x=e[j+2],y=e[j+3];if(!x&&!y)continue;
-  const dist=dx*x+dy*y,travel=sx*x+sy*y;
-  const size=radius(a.edges,x,y)+radius(b.edges,x,y);
-  const gap=size-Math.abs(dist);
-  if(gap<overlap){overlap=gap;nx=dist<0?-x:x;ny=dist<0?-y:y}
-  if(Math.abs(travel)<1e-8){if(gap<0)return;continue}
-  const mid=1-dist/travel,span=size/Math.abs(travel);
-  if(mid-span>enter){enter=mid-span;ex=travel>0?-x:x;ey=travel>0?-y:y}
-  exit=Math.min(exit,mid+span);if(exit<Math.max(enter,0))return
- }
- const swept=step&&enter>=0&&enter<=1;
- if(swept){nx=ex;ny=ey}
- else if(overlap<0)return;
- const unit=Math.min(tw,th),sum=a.inv+b.inv;
- // At the left bottleneck a horizontal correction can be cancelled by both walls.
+// Keep the narrow passage beside the course button clear.
+function preferVertical(a,b,unit,overlap,dx){
  const button=game.button;
- if(!swept&&overlap>.17*unit&&Math.abs(dx)<.65*unit&&
+ return overlap>.17*unit&&Math.abs(dx)<.65*unit&&
     Math.max(a.cx+a.x,b.cx+b.x)<button.cx-button.rx&&
     Math.abs(a.cy+a.y-button.cy)<button.ry+2*unit&&
-    button.cx-button.rx-14-insets.left<2*(a.hx+b.hx)){
-  nx=0;ny=dy<0?-1:1;
-  overlap=a.hy+b.hy-Math.abs(dy)
- }
- const rest=swept?step*(1-enter):0;
- const offset=(dy-sy*(swept?1-enter:0))*nx-(dx-sx*(swept?1-enter:0))*ny;
- const armA=.5*(lever(a.edges,nx,ny)+offset-lever(b.edges,nx,ny)),armB=armA-offset;
- const va=b.vx-a.vx,vb=b.vy-a.vy;
- const vn=va*nx+vb*ny+(a.turn+.28*a.omega)*armA-(b.turn+.28*b.omega)*armB;
- if(vn<0){
-  const bounce=(held?contact.heldRestitution:contact.restitution)*separation*smooth(clamp(-vn/(unit*3)));
-  const J=-separation*(1+bounce)*vn/(sum+armA*armA*a.inertia+armB*armB*b.inertia);
-  const ra=radius(a.edges,nx,ny),rb=radius(b.edges,nx,ny);
-  effects?.impact(a,b,a.cx+a.x+nx*ra-ny*armA,a.cy+a.y+ny*ra+nx*armA,nx,ny,J);
-  const tangent=vb*nx-va*ny-(a.turn+.28*a.omega)*ra-(b.turn+.28*b.omega)*rb;
-  const F=Math.max(-contact.friction*J,Math.min(contact.friction*J,-tangent/(sum+ra*ra*a.inertia+rb*rb*b.inertia)));
-  const ix=nx*J-ny*F,iy=ny*J+nx*F;
-  a.vx-=ix*a.inv;a.vy-=iy*a.inv;b.vx+=ix*b.inv;b.vy+=iy*b.inv;
-  a.turn+=(armA*J-ra*F)*a.inertia;b.turn-=(armB*J+rb*F)*b.inertia;
-  if(rest){
-   const ta=rest*a.clock,tb=rest*b.clock;
-   a.x-=ix*a.inv*ta;a.y-=iy*a.inv*ta;b.x+=ix*b.inv*tb;b.y+=iy*b.inv*tb
-  }
- }
- if(!swept&&overlap>unit*contact.slop){
-  const correction=separation*Math.min(unit*.055,(overlap-unit*contact.slop)*.58)*Math.min(a.lift,b.lift)/sum;
-  a.x-=nx*correction*a.inv;a.y-=ny*correction*a.inv;
-  b.x+=nx*correction*b.inv;b.y+=ny*correction*b.inv;
-  return overlap/unit
- }
+    button.cx-button.rx-14-insets.left<2*(a.hx+b.hx)
 }
 // Insets in CSS pixels. Only the live game uses these limits.
 const insets=Object.freeze({left:0,right:0,top:0,bottom:0});
@@ -1043,7 +957,7 @@ function groups(list,step){
  for(const a of list){
   a.parent=a.id;a.count=1;a.grabbed=a.driven=hold?.body===a;
   a.drive=a.driven?1:a.drive*Math.exp(-step*18);
-  if(!a.hx)prepareBody(a)
+  if(!a.hx)game.contacts.prepareBody(a)
  }
  for(let i=0;i<list.length;i++){
   const a=list[i];
@@ -1076,42 +990,11 @@ function solve(step){
   const dt=step*a.clock;
   a.oldX=a.x;a.oldY=a.y;simulate(a,dt);
   a.turn=Math.min(6,Math.max(-6,a.turn))*Math.exp(-2.2*dt);
-  a.roll+=a.turn*dt;prepareBody(a);edge=walls(a)||edge;
+  a.roll+=a.turn*dt;game.contacts.prepareBody(a);edge=walls(a)||edge;
   if(a.lift>.03)list[active++]=a
  }
  list.length=active;
- contactsStep(list,step,edge,4);overload.step(list,step)
-}
-function leftOrder(a,b){return a.cx+a.x-a.hx-b.cx-b.x+b.hx}
-function contactsStep(list,step,edge,limit){
- if(!contact.enabled||list.length<2)return;
- const dense=list.length>18;
- const sorted=game.sorted;
- if(dense){
-  sorted.length=list.length;
-  for(let i=0;i<list.length;i++)sorted[i]=list[i]
- }
- for(let pass=0;pass<limit;pass++){
-  let peak=0,count=0;
-  const sweep=dense&&pass>0;
-  if(sweep)sorted.sort(leftOrder);
-  const items=sweep?sorted:list;
-  for(let i=0;i<items.length;i++){
-   for(let j=i+1;j<items.length;j++){
-    const u=items[i],v=items[j];
-    if(sweep&&v.cx+v.x-v.hx>u.cx+u.x+u.hx)break;
-    const a=u.id<v.id?u:v,b=u.id<v.id?v:u;
-    if(pass&&(Math.abs(a.cx+a.x-b.cx-b.x)>a.hx+b.hx||Math.abs(a.cy+a.y-b.cy-b.y)>a.hy+b.hy))continue;
-    const overlap=collide(a,b,pass?0:step);
-    if(overlap){count++;peak=Math.max(peak,overlap)}
-   }
-  }
-  for(const a of list)edge=walls(a)||edge;
-  if(pass&&peak<contact.slop+.004)break;
-  if(game.release)continue;
-  if(edge&&peak>.095)limit=contact.iterations;
-  else if(count>=4||peak>.08)limit=Math.max(limit,count>=8?8:6)
- }
+ game.contacts.contactsStep(list,step,edge,4);overload.step(list,step)
 }
 function gripOffset(a,i){
  const [u,v,z]=hold.grip,e=a.edges;
@@ -1217,11 +1100,11 @@ function restoreStep(ms,scale){
   const p=r.path[r.index],time=Math.max(p===r.end?0:.24,(p.until-t)*D/1000),k=p===r.end?blend:1000/D;
   guide(a,'x','vx',p.x,p.vx*k,time,dt);guide(a,'y','vy',p.y,p.vy*k,time,dt);
   guide(a,'angle','omega',0,r.end.spin*blend,left,dt);guide(a,'roll','turn',0,0,left,dt);
-  a.lift=r.lift*(1-smooth(next));prepareBody(a);
+  a.lift=r.lift*(1-smooth(next));game.contacts.prepareBody(a);
   a.shield=r.inside?1-smooth(clamp((next-.65)/.3)):1;
   walls(a);list.push(a)
  }
- if(back.strength>0)contactsStep(list,dt,false,3);
+ if(back.strength>0)game.contacts.contactsStep(list,dt,false,3);
  back.time+=ms;
  game.fade=back.fade*clamp((D-back.time)/180)
 }

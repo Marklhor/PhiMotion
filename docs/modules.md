@@ -37,3 +37,19 @@ Après chaque déplacement, prepareBody calcule les axes et l’inertie. contact
 The experimental examples/contact-charge/contacts.js module is optional and outside the public API. It imports only math.js. Each game creates its own solver with createContacts. Dimensions are fragment sizes in CSS pixels. Recreate the solver if they change. Each game owns its sorting buffer.
 
 After movement, prepareBody computes axes and inertia. contactsStep resolves each pair in ID order. The scene supplies the current grip, impact callback, boundary constraints and clearance rule near the button. The scene owns time stepping, return to the card and electrical effects. Defaults preserve O12 tuning. The module requires neither Canvas nor Vue.
+
+## O14 — Parois et obstacles
+
+Le module expérimental examples/contact-charge/boundaries.js fonctionne sans DOM. La scène fournit ses dimensions et celles des fragments en pixels CSS à createBoundaries. Chaque partie a ses propres limites, ses marges et ses rappels. walls corrige les positions et les vitesses. preferVertical libère le passage étroit à gauche du bouton.
+
+obstacle reçoit un centre, une largeur, une hauteur et un rayon de coin. Un rayon nul donne un rectangle. Pour obtenir un cercle, prendre un carré et un rayon égal au demi-côté. Le bouton utilise un rayon de 14 px, une marge de 2 px et une restitution de 0,18. Les parois conservent 0,50. La résolution des contacts accepte plusieurs obstacles fixes. Le calcul de retour route contourne un obstacle à la fois. Seul le bouton est actif dans la scène actuelle.
+
+Les contrôles de la carte appartiennent au prototype du site. Ils restent indépendants de la gestion des collisions et de la distribution npm.
+
+## O14 — Walls and obstacles
+
+The experimental examples/contact-charge/boundaries.js module runs without a DOM. Pass scene and fragment dimensions in CSS pixels to createBoundaries. Each game owns its bounds, padding and callbacks. walls corrects positions and velocities. preferVertical keeps the narrow gap to the left of the button clear.
+
+obstacle accepts a centre, width, height and corner radius. Zero radius gives a rectangle. For a circle, use a square and half its side as the radius. The button uses a 14 px radius, 2 px margin and 0.18 restitution. Walls retain 0.50. Contact resolution supports several fixed obstacles. The return planner route handles one obstacle at a time. Only the button is active in the current scene.
+
+Card controls belong to the site prototype. They remain independent of collision handling and the npm distribution.

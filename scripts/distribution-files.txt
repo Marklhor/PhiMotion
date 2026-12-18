@@ -39,6 +39,8 @@ docs/requirements.fr.md
 docs/results.md
 docs/roadmap.md
 examples/contact-charge/README.md
+examples/contact-charge/boundaries.js
+examples/contact-charge/boundaries.test.js
 examples/contact-charge/cascade.mjs
 examples/contact-charge/conductivity.mjs
 examples/contact-charge/contacts.js

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import {golden,clamp,smooth,random,flightDistance,explosion} from '../../src/domain.js';
 import {createElectricity,electricalResponse} from './conductivity.mjs';
+import {createResidualCharge} from './residual-charge.mjs';
 
-const chargeRanges={chargeMs:[300,5000,1350],pressurePercent:[5,100,35],decayMs:[50,1500,350],blastPercent:[10,150,100],glowPercent:[0,150,95]};
+const chargeRanges={chargeMs:[300,5000,1350],pressurePercent:[5,100,35],decayMs:[50,1500,350],blastPercent:[10,150,100],glowPercent:[0,150,95],
+ residualMs:[0,5000,1500],releasePercent:[0,100,95],transferPercent:[0,50,35],
+ wallPercent:[0,100,85],buttonPercent:[0,100,90],contactPercent:[0,100,6],afterglowPercent:[0,150,90]};
 function chargeOptions({enabled=false,...input}={}){
  if(typeof enabled!=='boolean')throw new TypeError('charge.enabled');
  const out={enabled};
@@ -14,11 +17,12 @@ function chargeOptions({enabled=false,...input}={}){
  return Object.freeze(out)
 }
 function supportCharge(){
- let cfg,conduct,state,burst;
- function clear(){state=burst=null}
+ let cfg,conduct,state,burst,energy;
+ function clear(){state=burst=null;energy?.clear()}
  function configure(options){
   clear();conduct=options.electricity;
-  cfg=options.impacts.enabled&&conduct.enabled&&options.charge.enabled?options.charge:null
+  cfg=options.impacts.enabled&&conduct.enabled&&options.charge.enabled?options.charge:null;
+  energy=cfg?createResidualCharge(cfg):null
  }
  const X=a=>a.cx+a.x,Y=a=>a.cy+a.y;
  function touch(a,b,gap){
@@ -38,7 +42,11 @@ function supportCharge(){
   if(!list.includes(a)||!metal(a)){state=null;return}
   if(state?.hold!==hold)state={hold,q:0,links:[]};
   const dx=X(a)+gripOffset(a,0)-hold.X,dy=Y(a)+gripOffset(a,1)-hold.Y;
-  const lose=()=>{state.q=Math.max(0,state.q-dt*1000/cfg.decayMs);state.links=[]};
+  const lose=()=>{
+   if(state.links.length&&cfg.residualMs&&cfg.releasePercent){
+    energy.release(a,state.q);state.q=0
+   }
+   state.q=Math.max(0,state.q-dt*1000/cfg.decayMs);state.links=[]};
   if(Math.hypot(dx,dy)<u*.015)return lose();
   const members=[a],links=[],supports=new Set();
   let gain=metal(a),sx=0,sy=0;
@@ -71,11 +79,13 @@ function supportCharge(){
   if(!force)return lose();
   const key=[...supports].sort().join('/');
   if(state.key&&!state.key.split('/').some(k=>supports.has(k)))state.q=0;
+  if(!state.links.length)state.q=Math.max(state.q,energy.take(a));
   state.key=key;state.links=links;
   state.q+=dt*1000*force*(gain/100)/cfg.chargeMs;
   if(state.q<1)return;
   const angle0=Math.atan2(sy,sx);
   burst={x:X(a),y:Y(a),age:0,angle0};
+  for(const o of members)energy.take(o);
   releaseHold();
   members.sort((p,q)=>sy*(X(p)-X(q))-sx*(Y(p)-Y(q)));
   members.forEach((o,i)=>{
@@ -87,7 +97,7 @@ function supportCharge(){
  function draw(){
   if(!cfg||!game)return;
   const q=state?.hold===hold&&state?.links.length?state.q:0;
-  if(!q&&!burst)return;
+  if(!q&&!burst&&!energy.size)return;
   const u=Math.min(tw,th);
   g.save();g.lineCap='round';
   function stroke(alpha){
@@ -142,6 +152,17 @@ function supportCharge(){
    }
    stroke(.32+.68*q)
   }
+  for(const [body,e] of energy.entries()){
+   const p=pieces[body.id];
+   if(!p?.motion||!p.projected||!p.opacity||!body.alive)continue;
+   g.beginPath();
+   surface(p.projected,f=>{
+    g.moveTo(...p.projected[f[0]]);
+    for(let i=1;i<4;i++)g.lineTo(...p.projected[f[i]]);
+    g.closePath()
+   });
+   stroke(e.q*cfg.afterglowPercent/100*p.opacity*game.fade)
+  }
   if(burst){
    const {x,y,angle0,age}=burst,t=age/350;
    g.beginPath();
@@ -153,7 +174,15 @@ function supportCharge(){
   }
   g.restore()
  }
- return {configure,clear,step,draw,advance(ms){if(!game)clear();else if(burst&&(burst.age+=ms)>=350)burst=null},get level(){return state?.q??0}}
+ return {configure,clear,step,draw,
+  release(grip){
+   if(state?.hold===grip&&state.q>0)energy.release(grip.body,state.q);
+   state=null
+  },
+  residual(body){return energy?.read(body)??0},
+  contact(event,gain,power){if(!game.release)energy?.contact(event,gain,power)},
+  decay(ms,apart){energy?.advance(ms,apart)},
+  advance(ms){if(!game)clear();else if(burst&&(burst.age+=ms)>=350)burst=null},get level(){return state?.q??0}}
 }
 
 const ranges=Object.freeze({
@@ -308,11 +337,13 @@ function impact(a,b,x,y,nx,ny,speed,kind='pair'){
  if(!cfg.enabled||!rate)return;
  if(session!==game){clear();session=game}
  const power=clamp(speed/(9*Math.min(tw,th)));
- if(power<.095)return;
+
  const cubeRole=id=>id%5===2?'blue':'orange';
  const role=b?cubeRole(b.id):kind==='button'?'button':nx<0?'left':nx>0?'right':ny<0?'top':'bottom';
  const response=electricalResponse(conductivity,cubeRole(a.id),role);
  if(!response.gain)return;
+ overload.contact({a,b,nx,ny,kind},response.gain,power);
+ if(power<.095)return;
  const key=a.id*128+(b?b.id:kind==='button'?120:nx<0?121:nx>0?122:ny<0?123:124);
  const old=locks.get(key);
  if(old)return;
@@ -343,6 +374,7 @@ function apart(e){
 }
 function advance(dt){
  now+=dt;
+ if(game)overload.decay(dt,apart);
  for(const [k,e] of locks)if(!game||apart(e))locks.delete(k)
 }
 function begin(){
@@ -380,7 +412,6 @@ function sparks(){
 }
 return {clear,advance,begin,impact,sparks,configure(options){configure(options);clear()},get events(){return active}}
 }
-
 
 
 // The engine accepts an optional scene-local observer.
@@ -844,6 +875,7 @@ function releaseHold(throwing=false){
  if(!hold)return;
  const {id,body,vx,vy,time}=hold;
  if(throwing){
+  overload.release(hold);
   const blend=.55*Math.exp(-(performance.now()-time)/70);
   const scale=Math.max(1,Math.hypot(vx,vy)/(Math.min(tw,th)*11));
   body.vx+=(vx/scale-body.vx)*blend;body.vy+=(vy/scale-body.vy)*blend
@@ -1205,7 +1237,7 @@ function updateGame(now,dt){
   restoreStep(step,scale);remaining-=step
  }
  if(back.duration-back.time<1e-6){
-  game=null;resume=!brake&&elapsed>orbit.start&&elapsed<returnAt?400:0;sample=null
+  overload.clear();game=null;resume=!brake&&elapsed>orbit.start&&elapsed<returnAt?400:0;sample=null
  }
 }
 function advance(now){
@@ -1277,7 +1309,7 @@ function showMaterials(open){
 }
 $('#visualTab').onclick=()=>showMaterials(false);
 $('#materialTab').onclick=()=>showMaterials(true);
-const chargeLabels=['Charge à pleine pression','Poussée requise','Décharge','Force de projection','Lumière'];
+const chargeLabels=['Charge à pleine pression','Poussée requise','Décharge','Force de projection','Lumière','Durée résiduelle','Charge au lâcher','Transfert entre cubes','Conservation · paroi','Conservation · bouton','Seuil électrique','Lueur résiduelle'];
 function setCharge(k,v){
  const o=current();configure({...o,charge:{...o.charge,[k]:v}})
 }
@@ -1285,7 +1317,7 @@ $('#chargeEnabled').onchange=e=>setCharge('enabled',e.target.checked);
 Object.entries(chargeRanges).forEach(([k,[min,max]],i)=>{
  const l=document.createElement('label'),input=document.createElement('input');
  input.type='range';input.min=min;input.max=max;input.id=k;
- l.append(chargeLabels[i],document.createElement('span'),input);$('#chargePanel').append(l);
+ l.append(chargeLabels[i],document.createElement('span'),input);$(i<5?'#chargePanel':'#residualPanel').append(l);
  input.oninput=()=>setCharge(k,input.valueAsNumber)
 });
 function refreshMaterials(){

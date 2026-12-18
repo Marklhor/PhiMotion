@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';style-src 'unsafe-inline';font-src data:">
-<title>PhiMotion · Charge électrique · N14.16.25</title>
+<title>PhiMotion · Charge électrique · N14.16.26</title>
 <style>
 *{box-sizing:border-box}
 body{--paper:#faf6ee;--ink:#1d2126;--surface:#f2ecdd;--rim:#d8d8d2;--edge:#914839;--accent:#c63900;--grid:#ebe2d0;--muted:#625e59;margin:0;color:var(--ink);background:var(--paper);font:14px Inter,sans-serif}
@@ -60,6 +60,6 @@ select:hover,button:hover{border-color:var(--accent)}
 <p id="linked"></p>
 <label>Influence sur la portée <span></span><input id="lengthResponse" type="range" min="0" max="100"></label>
 <label>Influence sur la durée <span></span><input id="durationResponse" type="range" min="0" max="100"></label>
-<p id="sample" aria-live="polite"></p><details id="chargePanel" open><summary>Charge sur les supports</summary><label><input id="chargeEnabled" type="checkbox"> Activer la surcharge</label><p>Maintiens un cube contre une paroi ou le bouton. Plus tu pousses, plus les arêtes s’illuminent vite.</p></details></section><div><button id="defaults">Réinitialiser</button><button id="export">Exporter JSON</button></div></section>
+<p id="sample" aria-live="polite"></p><details id="chargePanel" open><summary>Charge sur les supports</summary><label><input id="chargeEnabled" type="checkbox"> Activer la surcharge</label><p>Maintiens un cube contre une paroi ou le bouton. Plus tu pousses, plus les arêtes s’illuminent vite.</p></details><details id="residualPanel" open><summary>Énergie en mouvement</summary><p>Relâche le cube avant l’explosion et lance-le sur un autre. À 0 ms, la charge résiduelle est désactivée. Le seuil électrique règle la force minimale du choc.</p></details></section><div><button id="defaults">Réinitialiser</button><button id="export">Exporter JSON</button></div></section>
 
 <script type="module" src="./scene.js"></script></body></html>

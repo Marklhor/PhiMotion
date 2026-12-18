@@ -46,6 +46,8 @@ examples/contact-charge/conductivity.mjs
 examples/contact-charge/contacts.js
 examples/contact-charge/contacts.test.js
 examples/contact-charge/index.html
+examples/contact-charge/materials.mjs
+examples/contact-charge/materials.test.mjs
 examples/contact-charge/residual-charge.mjs
 examples/contact-charge/residual-charge.test.mjs
 examples/contact-charge/scene.js

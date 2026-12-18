@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { materialDefaults } from './materials.mjs';
 import { createElectricity } from './conductivity.mjs';
 const chargeRanges={chargeMs:[300,5000,1350],pressurePercent:[5,100,35],decayMs:[50,1500,350],blastPercent:[10,150,100],glowPercent:[0,150,95],
  residualMs:[0,5000,1500],releasePercent:[0,100,95],transferPercent:[0,50,35],
@@ -34,7 +35,6 @@ function createSceneOptions({speedPercent=100,impacts={},charge,electricity}={})
  return Object.freeze({charge:chargeOptions(charge),electricity:createElectricity(electricity??materialDefaults),speedPercent:check('speedPercent',speedPercent,0,100),impacts:Object.freeze(options)})
 }
 const personal={enabled:true,style:'arc',intensityPercent:47,lengthPercent:57,branches:0,durationMs:324,reflectionPercent:26,particles:17};
-const materialDefaults={materials:{insulator:0,stone:35,steel:80,neutral:100,alloy:120,copper:160},bindings:{orange:'neutral',blue:'alloy',button:'copper',left:'steel',right:'steel',top:'steel',bottom:'steel'}};
 const presets=Object.freeze([
  createSceneOptions({speedPercent:71,charge:{enabled:true},electricity:{...materialDefaults,enabled:true},impacts:{enabled:true,style:'fusion',arcIntensityPercent:134,lengthPercent:138,obstacleIntensityPercent:160,obstacleLengthPercent:190,branches:1}}),
  ...['arcEdges','arcFusion'].map(style=>createSceneOptions({speedPercent:71,impacts:{...personal,style}})),

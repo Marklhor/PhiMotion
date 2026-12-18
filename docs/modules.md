@@ -53,3 +53,19 @@ The experimental examples/contact-charge/boundaries.js module runs without a DOM
 obstacle accepts a centre, width, height and corner radius. Zero radius gives a rectangle. For a circle, use a square and half its side as the radius. The button uses a 14 px radius, 2 px margin and 0.18 restitution. Walls retain 0.50. Contact resolution supports several fixed obstacles. The return planner route handles one obstacle at a time. Only the button is active in the current scene.
 
 Card controls belong to the site prototype. They remain independent of collision handling and the npm distribution.
+
+## O15 — Matériaux et conductivité
+
+Dans examples/contact-charge, conductivity.mjs valide les tables et calcule les réponses. materials.mjs définit le profil de la carte. Les coefficients sont des réglages artistiques, sans unité physique. Créer la configuration avec createElectricity puis passer son résultat à createMaterialModel. Recréer ce modèle lors d’un changement de réglage. Le rendu, la charge et la propagation lisent la même affectation. Chaque scène conserve son propre modèle.
+
+Les valeurs par défaut sont de 100 pour les cubes orange, 120 pour les bleus, 80 pour les parois et 160 pour le bouton. Chaque paroi peut recevoir un matériau distinct. Toutes les surfaces liées à un même matériau partagent ses modifications dans le profil courant. Une affectation absente vaut 100. Une référence explicite inconnue est rejetée. Les coefficients entiers vont de 0 à 200. Si la modulation est active, 0 isole le support et le gain vaut la moyenne géométrique des deux coefficients divisée par 100. La longueur et la durée suivent respectivement 40 % et 25 % de la variation du gain. Désactiver la modulation rétablit le gain unitaire. Les propriétés mécaniques restent indépendantes.
+
+La démonstration expose ces réglages dans Réglages → Matériaux. La carte utilise le profil prédéfini. Les modules restent expérimentaux et hors du paquet npm.
+
+## O15 — Materials and conductivity
+
+In examples/contact-charge, conductivity.mjs validates tables and calculates responses. materials.mjs defines the card preset. These are artistic coefficients with no physical units. Pass the result of createElectricity to createMaterialModel and rebuild it when settings change. Rendering, charge and propagation use the same assignments. Each scene owns its model.
+
+Default coefficients are 100 for orange cubes, 120 for blue cubes, 80 for walls and 160 for the button. Each wall can use a separate material. Surfaces bound to the same material share its edits within the current profile. Missing bindings default to 100. Explicit references to unknown materials are rejected. Coefficients are integers from 0 to 200. With modulation enabled, zero insulates and gain equals the geometric mean divided by 100. Length and duration follow 40% and 25% of gain variation respectively. Disabling modulation restores unit gain. Mechanical properties are independent.
+
+The demo exposes these controls under Réglages → Matériaux. The card uses the preset. The experimental modules remain outside the npm package.

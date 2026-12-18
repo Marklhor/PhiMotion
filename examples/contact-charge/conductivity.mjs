@@ -22,8 +22,19 @@ export function createElectricity({enabled=false,materials={neutral:100},binding
  });
  return Object.freeze({enabled,materials:values,bindings:roles,lengthResponse:percent(lengthResponse,100),durationResponse:percent(durationResponse,100)})
 }
-export function electricalResponse(config,a,b){
- const value=role=>config.materials[config.bindings[role]]??100;
- const gain=config.enabled?Math.sqrt(value(a)*value(b))/100:1;
- return {gain,length:1+(gain-1)*config.lengthResponse/100,duration:1+(gain-1)*config.durationResponse/100}
+// A missing binding is neutral even when a material is named "undefined".
+export function coefficient(config, role) {
+  const key = config.bindings[role];
+  return key === undefined ? 100 : config.materials[key];
+}
+
+export function electricalResponse(config, a, b) {
+  const gain = config.enabled
+    ? Math.sqrt(coefficient(config, a) * coefficient(config, b)) / 100
+    : 1;
+  return {
+    gain,
+    length: 1 + (gain - 1) * config.lengthResponse / 100,
+    duration: 1 + (gain - 1) * config.durationResponse / 100,
+  };
 }

@@ -6,19 +6,20 @@ import { corners as vertices } from "../../src/projection.js";
 import { clamp, smooth, golden, random } from "../../src/math.js";
 import { flightDistance, explosion } from "../../src/motion.js";
 import { chargeRanges, ranges, createSceneOptions, presets } from "./settings.js";
-import {electricalResponse} from './conductivity.mjs';
+import { electricalResponse } from './conductivity.mjs';
+import { createMaterialModel, cubeRole } from './materials.mjs';
 import {createResidualCharge} from './residual-charge.mjs';
 import {createCascade} from './cascade.mjs';
 
 
 function supportCharge(){
- let cfg,conduct,state,cascade,energy;
+ let cfg,state,cascade,energy;
  function clear(){state=null;cascade?.clear();energy?.clear()}
  function configure(options){
-  clear();conduct=options.electricity;
-  cfg=options.impacts.enabled&&conduct.enabled&&options.charge.enabled?options.charge:null;
+  clear();
+  cfg=options.impacts.enabled&&options.electricity.enabled&&options.charge.enabled?options.charge:null;
   energy=cfg?createResidualCharge(cfg):null;
-  cascade=cfg?createCascade(cfg,energy,o=>conduct.materials[conduct.bindings[o.id%5===2?"blue":"orange"]]??100):null
+  cascade=cfg?createCascade(cfg,energy,materials.metal):null
  }
  const X=a=>a.cx+a.x,Y=a=>a.cy+a.y;
  function touch(a,b,gap){
@@ -33,8 +34,7 @@ function supportCharge(){
  function step(list,dt){
   if(!cfg||!hold){state=null;return}
   const a=hold.body,u=Math.min(tw,th),gap=u*.09;
-  const value=key=>conduct.materials[conduct.bindings[key]]??100;
-  const metal=o=>value(o.id%5===2?'blue':'orange');
+  const {value,metal}=materials;
   if(!list.includes(a)||!metal(a)){state=null;return}
   if(state?.hold!==hold)state={hold,q:0,links:[]};
   const dx=X(a)+gripOffset(a,0)-hold.X,dy=Y(a)+gripOffset(a,1)-hold.Y;
@@ -242,10 +242,9 @@ function locate(P,key){
  return P[j].map((v,i)=>v+(P[k][i]-v)*t)
 }
 function impactRenderer(initial){
- let cfg,conductivity;
+ let cfg;
  function configure(options){
-  const scene=createSceneOptions(options),v=scene.impacts;
-  conductivity=scene.electricity;
+  const v=options.impacts;
   cfg={enabled:v.enabled,style:v.style,wallLight:v.obstacleIntensityPercent,wallLength:v.obstacleLengthPercent,arcLight:v.arcIntensityPercent,light:v.intensityPercent,length:v.lengthPercent,
    forks:v.branches,life:v.durationMs,reflection:v.reflectionPercent,dots:v.particles,rays:v.contactRays};
  }
@@ -349,9 +348,7 @@ function impact(a,b,x,y,nx,ny,speed,kind='pair'){
  if(session!==game){clear();session=game}
  const power=clamp(speed/(9*Math.min(tw,th)));
 
- const cubeRole=id=>id%5===2?'blue':'orange';
- const role=b?cubeRole(b.id):kind==='button'?'button':nx<0?'left':nx>0?'right':ny<0?'top':'bottom';
- const response=electricalResponse(conductivity,cubeRole(a.id),role);
+ const response=materials.response(a,b,kind,nx,ny);
  if(!response.gain)return;
  if(overload.contact({a,b,nx,ny,kind},response.gain,power))return;
  if(power<.095)return;
@@ -426,6 +423,7 @@ return {clear,advance,begin,impact,sparks,configure(options){configure(options);
 
 
 // The engine accepts an optional scene-local observer.
+let materials=createMaterialModel(presets[0].electricity);
 const overload=supportCharge();
 const effects=impactRenderer(presets[0]);
 const $=s=>document.querySelector(s),stage=$('main'),card=$('article'),canvas=$('canvas'),g=canvas.getContext('2d'),texture=document.createElement('canvas'),b=texture.getContext('2d');
@@ -520,7 +518,7 @@ function paint(p){
  if(!face){g.fillStyle=paper;g.globalAlpha=p.opacity*clamp(u*10);g.fillRect(0,0,1,1);g.globalAlpha=p.opacity;g.drawImage(texture,sx*d,sy*d,tw*d,th*d,0,0,1,1)}
  else{
  g.globalAlpha*=seal;
- const warm=i%5!==2;
+ const warm=cubeRole(i)==='orange';
  g.fillStyle=warm?['','#bd5221','#db7137','#943e20','#ffb76f','#e27639'][face]:['','#267aa8','#4b9ccd','#235279','#91d8fc','#3693c8'][face];g.fillRect(0,0,1,1);
  }
  g.globalAlpha=p.opacity*seal*clamp(u*4)*.72;g.fillStyle='#fffc';g.fillRect(0,0,1,.022);g.fillRect(0,0,.022,1);g.fillStyle='#131b2938';g.fillRect(.98,0,.02,1);g.fillRect(0,.98,1,.02);g.restore()
@@ -687,8 +685,8 @@ const returnAt=orbit.start+orbit.duration;
 function prepareOrbit(){
  const ranked=pieces.slice().sort((a,b)=>b.delay-a.delay);
  ranked[0].slot=-1;
- const blue=ranked.slice(1).filter(p=>p.i%5===2);
- const orange=ranked.slice(1).filter(p=>p.i%5!==2);
+ const blue=ranked.slice(1).filter(p=>cubeRole(p.i)==='blue');
+ const orange=ranked.slice(1).filter(p=>cubeRole(p.i)==='orange');
  for(let i=0;i<orbit.count;i++){
   const group=i===1||i===3?blue:orange;
   group.shift().slot=i
@@ -1165,6 +1163,7 @@ for(const id of ['lengthResponse','durationResponse'])$('#'+id).oninput=e=>apply
 let selected=0;
 function configure(input){
  const options=createSceneOptions(input);
+ materials=createMaterialModel(options.electricity);
  effects.configure(options);overload.configure(options);
  saved[selected]=options;
  speed.value=options.speedPercent;

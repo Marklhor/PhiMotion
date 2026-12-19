@@ -12,6 +12,14 @@ import {createResidualCharge} from './residual-charge.mjs';
 import {createCascade} from './cascade.mjs';
 
 
+// The root owns its controls. The host owns insertion and removal of the root.
+export function mountScene(root, {autoplay=true, dark, speedPercent, electric=true}={}) {
+ if (!root?.querySelector || !root.ownerDocument) throw new TypeError('Expected a scene root');
+ const document=root.ownerDocument, window=document.defaultView;
+ const events=new AbortController();
+ const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
+ let disposed=false, paused=false, count=0, parkedAt=null;
+ const enabled=()=>!disposed&&visible&&!document.hidden&&!paused&&!reduce.matches;
 function supportCharge(){
  let cfg,state,cascade,energy;
  function clear(){state=null;cascade?.clear();energy?.clear()}
@@ -426,7 +434,7 @@ return {clear,advance,begin,impact,sparks,configure(options){configure(options);
 let materials=createMaterialModel(presets[0].electricity);
 const overload=supportCharge();
 const effects=impactRenderer(presets[0]);
-const $=s=>document.querySelector(s),stage=$('main'),card=$('article'),canvas=$('canvas'),g=canvas.getContext('2d'),texture=document.createElement('canvas'),b=texture.getContext('2d');
+const $=s=>root.querySelector(s),stage=$('main'),card=$('article'),canvas=$('canvas'),g=canvas.getContext('2d'),texture=document.createElement('canvas'),b=texture.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const options={gravityStrength:1,gravitySoftening:.15,gravityFalloff:1.6};
 let paper,w,h,x,y,cw,ch,tw,th,d,pieces=[],order=[],start=0,ready=false,seen=false,visible=false;
@@ -454,10 +462,17 @@ function build(){
  w=stage.clientWidth;h=stage.clientHeight;x=a.left-r.left;y=a.top-r.top-stage.clientTop;cw=a.width;ch=a.height;
  d=2;canvas.width=Math.ceil(w*d);canvas.height=Math.ceil(h*d);
  texture.width=Math.ceil(cw*d);texture.height=Math.ceil(ch*d);b.scale(d,d);
- const colors=getComputedStyle(document.body),c=k=>colors.getPropertyValue('--'+k).trim();
+ paintTexture();
+ initialisePieces();
+}
+function paintTexture(){
+ b.clearRect(0,0,cw,ch);
+ const colors=getComputedStyle(root),c=k=>colors.getPropertyValue('--'+k).trim();
  paper=c('paper');box(0,0,cw,ch,17,getComputedStyle(card).backgroundColor,c('rim'));
  b.save();b.clip();b.strokeStyle=c('edge');b.lineWidth=5;b.strokeRect(0,-10,3/5,ch+20);b.restore();
  letters($('h1'));letters($('p'));
+}
+function initialisePieces(){
  const [cols,rows]=cw/ch<1.38?[7,7]:cw/ch>1.85?[10,6]:[9,6];
  tw=cw/cols;th=ch/rows;
  pieces=Array.from({length:cols*rows},(_,i)=>{
@@ -648,13 +663,13 @@ function impactLight(p,dark){
 function fissure(p){
  const u=p.u;
  if(u>=.37||p.motion>.1)return;
- const dark=document.body.classList.contains('dark');
+ const dark=root.classList.contains('dark');
  g.save();g.translate(x,y);g.lineCap='round';g.lineJoin='round';
- if(!brake&&elapsed<orbit.start)impactLight(p,dark);
+ if(electric&&!brake&&elapsed<orbit.start)impactLight(p,dark);
  for(const line of p.lines){
   const {points,from,to,kind,width}=line;
   if(kind!==2){
-   if(!brake&&elapsed<orbit.start)drawArc(line,dark);
+   if(electric&&!brake&&elapsed<orbit.start)drawArc(line,dark);
    continue
   }
   if(u<=from)continue;
@@ -748,13 +763,13 @@ function render(){
 }
 function reset(){
  effects?.clear();overload.clear();
- frames.park();running=false;releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
+ frames.park();running=false;paused=false;parkedAt=null;releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
  if(g){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height)}
 }
 const speed=$('#speed');
 const idleDelay=1000*(1+Math.sqrt(5))/2;
 let game=null,brake=null,sample=null,hold=null,resume=400;
-let elapsed=0,previous=0,running=false,rate=1;
+let elapsed=0,previous=0,running=false,rate=1,lastAmount=0;
 function phase(){
  if(!running)return 'idle';
  if(game)return game.release?'restore':'play';
@@ -813,7 +828,7 @@ function interruptReturn(){
  game.release=null
 }
 function hover(e){
- if(!running||!rate||e.pointerType!=='mouse')return;
+ if(!enabled()||!running||!rate||e.pointerType!=='mouse')return;
  if(e.target.closest('a')){sample=null;return}
  const now=performance.now(),{x:X,y:Y}=position(e),down=e.type==='pointerdown';
  if(down&&e.button!==0)return;
@@ -894,12 +909,12 @@ function releaseHold(throwing=false){
  if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
  if(game)game.last=performance.now()
 }
-for(const type of ['pointermove','pointerdown'])stage.addEventListener(type,hover);
-for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,e=>{if(hold?.id===e.pointerId)releaseHold(e.type==='pointerup')});
-stage.addEventListener('pointerleave',()=>{sample=null});
-window.addEventListener('blur',()=>releaseHold());
+for(const type of ['pointermove','pointerdown'])listen(stage,type,hover);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(stage,type,e=>{if(hold?.id===e.pointerId)releaseHold(e.type==='pointerup')});
+listen(stage,'pointerleave',()=>{sample=null});
+listen(window,'blur',()=>releaseHold());
 // Contact islands share one integration clock while a grip drives them.
-function root(a){
+function islandRoot(a){
  while(a.parent!==a.id){a.parent=game.bodies[a.parent].parent;a=game.bodies[a.parent]}
  return a
 }
@@ -921,12 +936,12 @@ function groups(list,step){
    const time=game.dwell[k]=Math.max(0,game.dwell[k]+step*(proximity-2*(1-proximity)));
    if(Math.abs(a.layer-b.layer)>contact.depth&&time<contact.grace&&!a.grabbed&&!b.grabbed)continue;
    if(dist>unit*.14+radius(a.edges,dx,dy)/(dist||1)+radius(b.edges,dx,dy)/(dist||1))continue;
-   const A=root(a),B=root(b);
+   const A=islandRoot(a),B=islandRoot(b);
    if(A!==B){B.parent=A.id;A.count+=B.count;A.driven=A.driven||B.driven}
   }
  }
  for(const a of list){
-  const island=root(a);
+  const island=islandRoot(a);
   if(island.driven)a.drive=1;
   a.clock=rate+(1-rate)*a.drive
  }
@@ -1064,13 +1079,13 @@ function advance(now){
  previous=Math.max(previous,now)
 }
 speed.oninput=()=>{
- if(running)advance(performance.now());
+ if(running&&enabled())advance(performance.now());
  rate=speed.valueAsNumber/100;if(!rate)releaseHold();
  const label=rate?speed.value+' %':'Arrêt';
  $('output').textContent=label;speed.setAttribute('aria-valuetext',label);
- if(running){frames.park();tick(previous)}
+ if(running&&enabled()){frames.park();tick(previous)}
 };
-const frames=createFrameLoop(tick,()=>running);
+const frames=createFrameLoop(tick,()=>running&&enabled());
 function tick(now){
  advance(now);
  let amount;
@@ -1088,24 +1103,48 @@ function tick(now){
   if(elapsed>=returnAt+5500){reset();return}
   amount=elapsed<9000?clamp(elapsed/9000):1-clamp((elapsed-returnAt)/5500)
  }
+ lastAmount=amount;
  for(const p of pieces)p.u=clamp((amount-p.delay)/.42);
- try{render();if(rate)frames.wake()}catch{reset();ready=false}
+ try{render();count++;if(rate)frames.wake()}catch{reset();ready=false}
 }
 function play(){
- if(!ready||reduce.matches||document.hidden)return;
- running=true;elapsed=0;previous=start=performance.now();frames.wake()
+ if(disposed||!ready||reduce.matches||document.hidden)return;
+ paused=false;parkedAt=null;resume=400;
+ running=true;elapsed=lastAmount=0;previous=start=performance.now();frames.wake()
 }
-reduce.addEventListener('change',reset);
-document.onvisibilitychange=()=>{if(document.hidden)reset()};
-canvas.oncontextlost=()=>{reset();ready=false};canvas.oncontextrestored=build;
-new ResizeObserver(()=>{if(ready)build()}).observe(stage);
+function sync(){
+ if(disposed)return;
+ if(!enabled()||!rate){
+  frames.park();
+  if(parkedAt===null)parkedAt=performance.now();
+  releaseHold();
+ }else if(running){
+  const now=performance.now();
+  if(parkedAt!==null&&game)game.last+=now-parkedAt;
+  parkedAt=null;previous=now;frames.wake()
+ }
+}
+listen(reduce,'change',reset);
+listen(document,'visibilitychange',sync);
+listen(canvas,'contextlost',()=>{reset();ready=false});
+listen(canvas,'contextrestored',build);
+const resize=new ResizeObserver(()=>{
+ if(ready&&!disposed&&(stage.clientWidth!==w||stage.clientHeight!==h)){
+  const replay=running,stop=paused;build();
+  if(replay){play();paused=stop;sync()}
+ }
+});
+const visibility=new IntersectionObserver(([entry])=>{
+ if(disposed)return;
+ visible=entry.isIntersecting&&entry.intersectionRatio>=.12;
+ if(visible&&!seen){seen=true;if(autoplay&&!running)play()}
+ sync()
+},{threshold:[0,.12]});
 async function init(){
- document.body.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches);
- await Promise.all([document.fonts.load('16px Plex'),document.fonts.load('600 16px Inter'),document.fonts.ready]);build();
- new IntersectionObserver(([entry])=>{
- visible=entry.isIntersecting;
- if(!visible)reset();else if(!seen){seen=true;play()}
- },{threshold:.12}).observe(stage)
+ root.classList.toggle('dark',dark??matchMedia('(prefers-color-scheme: dark)').matches);
+ await Promise.all([document.fonts.load('16px Plex'),document.fonts.load('600 16px Inter'),document.fonts.ready]);
+ if(disposed)return;
+ build();resize.observe(stage);visibility.observe(stage)
 }
 const profile=$('#profile'),saved=presets.slice(),tuningPanel=$('#tuning');
 const labels=['Intensité des effets','Intensité de l’arc','Longueur de l’arc','Intensité · obstacles','Longueur · obstacles','Branches','Durée','Reflets','Particules','Rayons des chocs'];
@@ -1202,16 +1241,53 @@ profile.onchange=()=>{
 };
 $('#settings').onclick=()=>{tuningPanel.hidden=!tuningPanel.hidden;$('#settings').setAttribute('aria-expanded',String(!tuningPanel.hidden))};
 $('#close').onclick=()=>{$('#settings').click();$('#settings').focus()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tuningPanel.hidden)$('#close').click()});
+listen(root,'keydown',e=>{if(e.key==='Escape'&&!tuningPanel.hidden)$('#close').click()});
 $('#defaults').onclick=()=>configure(presets[selected]);
 $('#export').onclick=()=>{
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current(),null,2)],{type:'application/json'}));
  link.href=url;link.download='PhiMotion-impacts.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 };
-configure(presets[0]);
+const initial=presets[0];
+configure({...initial,speedPercent:speedPercent??initial.speedPercent,
+ electricity:{...initial.electricity,enabled:electric},
+ impacts:{...initial.impacts,enabled:electric}});
 $('#six').onclick=()=>{
  if(!ready||reduce.matches)return;
  reset();play();frames.park();elapsed=10600;tick(previous)
 };
 $('#replay').onclick=()=>{reset();play()};
-init().catch(reset);
+const initialized=init().catch(()=>{reset();ready=false});
+return {
+ initialized,
+ snapshot:()=>({frames:count,phase:phase(),elapsed,rate,ready,held:!!hold,
+  electric:current().electricity.enabled,dark:root.classList.contains('dark'),
+  state:disposed?'disposed':reduce.matches?'reduced':!ready?'loading':!running?'idle':paused||!rate?'paused':!enabled()?'suspended':'running'}),
+ play(){if(disposed||!ready)return;reset();play();sync()},
+ pause(value){if(disposed||!running)return;paused=value;sync()},
+ restore(){
+  if(disposed||!running)return;
+  paused=false;releaseHold();if(game&&!game.release)restore();overload.clear();
+  const fraction=lastAmount;
+  brake=null;elapsed=returnAt+(1-clamp(fraction))*5500;sync()
+ },
+ setRate(percent){if(!disposed&&Number.isFinite(percent)){speed.value=percent;speed.oninput();sync()}},
+ setDark(value){
+  if(disposed)return;
+  root.classList.toggle('dark',value);
+  if(!ready)return;
+  paintTexture();if(running)render()
+ },
+ setElectric(value){
+  if(disposed)return;
+  electric=Boolean(value);const cfg=current();
+  configure({...cfg,impacts:{...cfg.impacts,enabled:value},electricity:{...cfg.electricity,enabled:value}})
+ },
+ destroy(){
+  if(disposed)return;
+  disposed=true;events.abort();resize.disconnect();visibility.disconnect();reset();frames.dispose();
+  for(const node of root.querySelectorAll('button,input,select'))node.onclick=node.oninput=node.onchange=null;
+  ready=false;pieces=[];order=[];canvas.width=texture.width=0
+ }
+}
+}
+if(typeof document!=='undefined'&&document.body?.hasAttribute('data-contact-demo'))mountScene(document.body);

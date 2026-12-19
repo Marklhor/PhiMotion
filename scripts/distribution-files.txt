@@ -80,3 +80,4 @@ tests/input.test.js
 tests/inventory.test.js
 tests/modules.test.js
 tests/requirements.test.js
+tests/isolation.test.js

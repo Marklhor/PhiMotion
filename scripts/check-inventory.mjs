@@ -7,6 +7,7 @@ import { SourceTextModule } from "node:vm";
 
 const { nodes } = JSON.parse(readFileSync("docs/o16.json", "utf8"));
 const inputs = JSON.parse(readFileSync("docs/o18.9.json", "utf8"));
+inputs.push(...JSON.parse(readFileSync("docs/o18.10.json", "utf8")));
 nodes.find(n => n.key === "scene").imports.push(...inputs.map(n => n.key));
 nodes.push(...inputs);
 const paths = new Map(nodes.map(n => [n.key, n.path]));

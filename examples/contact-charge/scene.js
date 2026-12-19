@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { gripOffset, integrateMotion } from "./integration.js";
 import { faces, interact, releaseGrip } from "./interaction.js";
 import { bindPointer } from "./pointer.js";
 import { createBoundaries, obstacle } from "./boundaries.js";
@@ -48,7 +49,7 @@ function supportCharge(){
   const {value,metal}=materials;
   if(!list.includes(a)||!metal(a)){state=null;return}
   if(state?.hold!==hold)state={hold,q:0,links:[]};
-  const dx=X(a)+gripOffset(a,0)-hold.X,dy=Y(a)+gripOffset(a,1)-hold.Y;
+  const dx=X(a)+gripOffset(a,hold,0)-hold.X,dy=Y(a)+gripOffset(a,hold,1)-hold.Y;
   const lose=()=>{
    if(state.links.length&&cfg.residualMs&&cfg.releasePercent){
     energy.release(a,state.q);state.q=0
@@ -865,40 +866,13 @@ function solve(step){
  let active=0;
  for(const a of list){
   const dt=step*a.clock;
-  a.oldX=a.x;a.oldY=a.y;simulate(a,dt);
-  a.turn=Math.min(6,Math.max(-6,a.turn))*Math.exp(-2.2*dt);
-  a.roll+=a.turn*dt;game.contacts.prepareBody(a);edge=game.bounds.walls(a)||edge;
+  a.oldX=a.x;a.oldY=a.y;
+  integrateMotion(a,dt,game.age,Math.min(tw,th),settings,hold,w,h);
+  game.contacts.prepareBody(a);edge=game.bounds.walls(a)||edge;
   if(a.lift>.03)list[active++]=a
  }
  list.length=active;
  game.contacts.contactsStep(list,step,edge,4);overload.step(list,step)
-}
-function gripOffset(a,i){
- const [u,v,z]=hold.grip,e=a.edges;
- return u*e[i]+v*e[i+4]+z*e[i+8]
-}
-function simulate(a,dt){
- if(!a.alive)return;
- const size=Math.min(tw,th),angle=a.seed+game.age*(.95+.32*Math.sin(a.seed));
- const grabbed=hold?.body===a;
- const damping=grabbed?25:settings.drag;
- const targetX=grabbed?Math.max(a.hx,Math.min(w-a.hx,hold.X-gripOffset(a,0))):0;
- const targetY=grabbed?Math.max(a.hy,Math.min(h-a.hy,hold.Y-gripOffset(a,1))):0;
- const ax=grabbed?240*(targetX-a.cx-a.x):size*.87*Math.cos(angle)-settings.recall*a.x;
- const ay=grabbed?240*(targetY-a.cy-a.y):size*.74*Math.sin(angle*1.3)-settings.recall*a.y;
- if(grabbed){
-  const torque=gripOffset(a,0)*ay-gripOffset(a,1)*ax;
-  a.turn+=dt*Math.max(-20,Math.min(20,.23*torque/(size*size)))
- }
- a.vx+=(ax-damping*a.vx)*dt;a.vy+=(ay-damping*a.vy)*dt;
- const cap=Math.max(1,Math.hypot(a.vx,a.vy)/(size*(grabbed?22:12)));
- a.vx/=cap;a.vy/=cap;a.x+=dt*a.vx;a.y+=dt*a.vy;
- a.omega+=dt*((grabbed?1.9:.54)*Math.sin(angle)-1.9*a.omega-.85*a.angle-.72*a.angle**3);
- a.omega=Math.min(5,Math.max(-5,a.omega));
- const rotationRoom=clamp((3.2-Math.abs(a.angle))/1.2);
- if(a.omega*a.angle>0)a.omega*=Math.pow(rotationRoom,dt*7);
- a.angle+=a.omega*dt;
- a.lift+=(1-a.lift)*(1-Math.exp(-dt*18));if(1-a.lift<.001)a.lift=1
 }
 // Plan once per release, in coordinates relative to the stored pose.
 function itinerary(a){

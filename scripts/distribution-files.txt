@@ -81,3 +81,7 @@ tests/inventory.test.js
 tests/modules.test.js
 tests/requirements.test.js
 tests/isolation.test.js
+docs/O18.md
+docs/o18.json
+scripts/measure-o18.mjs
+tests/o18.test.js

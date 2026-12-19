@@ -9,6 +9,7 @@ README.md
 SECURITY.md
 TRADEMARKS.md
 benchmarks/geometry.js
+docs/O16.md
 docs/PhiMotion-constraints.en.md
 docs/PhiMotion-contraintes.fr.md
 docs/PhiMotion-gestures.puml
@@ -28,6 +29,7 @@ docs/engineering.fr.md
 docs/icon-pool.md
 docs/modules.md
 docs/motion.puml
+docs/o16.json
 docs/qualification.en.md
 docs/qualification.fr.md
 docs/recovery.en.puml
@@ -53,6 +55,7 @@ examples/contact-charge/residual-charge.test.mjs
 examples/contact-charge/scene.js
 examples/contact-charge/settings.js
 package.json
+scripts/check-inventory.mjs
 scripts/distribution-files.txt
 scripts/distribution.py
 scripts/test_distribution.py
@@ -74,5 +77,6 @@ tests/distribution.test.js
 tests/domain.test.js
 tests/geometry.test.js
 tests/input.test.js
+tests/inventory.test.js
 tests/modules.test.js
 tests/requirements.test.js

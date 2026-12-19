@@ -43,3 +43,55 @@ const presets=Object.freeze([
  createSceneOptions({speedPercent:71,impacts:{...personal,style:'fusion'}})
 ]);
 export { chargeRanges, ranges, createSceneOptions, presets };
+
+for (const table of [ranges, chargeRanges]) {
+  for (const row of Object.values(table)) Object.freeze(row)
+  Object.freeze(table)
+}
+const playLimits = {
+  minOpacity: [0, 1, 0.32],
+  drag: [0, 100, 1.35],
+  recall: [0, 100, 0.055],
+  restoreFloor: [0.01, 1, 0.4],
+  minReturn: [1, 60000, 618],
+  maxReturn: [1, 60000, 2618],
+  idleDelay: [0, 60000, (1000 * (1 + Math.sqrt(5))) / 2],
+}
+export function createPlaySettings(input = {}) {
+  const out = {}
+  for (const [key, [min, max, base]] of Object.entries(playLimits)) {
+    const value = input[key] === undefined ? base : input[key]
+    if (!Number.isFinite(value) || value < min || value > max)
+      throw new RangeError(key)
+    out[key] = value
+  }
+  if (out.minReturn > out.maxReturn) throw new RangeError('minReturn')
+  return Object.freeze(out)
+}
+export function createProfiles() {
+  const saved = presets.slice()
+  let index = 0
+  return {
+    get current() {
+      return saved[index]
+    },
+    get defaults() {
+      return presets[index]
+    },
+    save(input) {
+      const next = createSceneOptions(input)
+      saved[index] = next
+      return next
+    },
+    select(next, speedPercent) {
+      if (!Number.isInteger(next) || next < 0 || next >= saved.length)
+        throw new RangeError('profile')
+      if (speedPercent !== 0)
+        saved[index] = createSceneOptions({ ...saved[index], speedPercent })
+      index = next
+      return speedPercent === 0
+        ? createSceneOptions({ ...saved[index], speedPercent: 0 })
+        : saved[index]
+    },
+  }
+}

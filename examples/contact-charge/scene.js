@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createBoundaries, obstacle } from "./boundaries.js";
 import { createContacts, contact, physicalDepth, radius } from "./contacts.js";
-import { createFrameLoop } from "../../src/lifecycle.js";
+import { createSceneClock, createFrameLoop } from "../../src/lifecycle.js";
 import { corners as vertices } from "../../src/projection.js";
 import { clamp, smooth, golden, random } from "../../src/math.js";
 import { flightDistance, explosion } from "../../src/motion.js";
-import { chargeRanges, ranges, createSceneOptions, presets } from "./settings.js";
+import { chargeRanges, ranges, createProfiles, createPlaySettings, createSceneOptions, presets } from "./settings.js";
 import { electricalResponse } from './conductivity.mjs';
 import { createMaterialModel, cubeRole } from './materials.mjs';
 import {createResidualCharge} from './residual-charge.mjs';
@@ -13,13 +13,14 @@ import {createCascade} from './cascade.mjs';
 
 
 // The root owns its controls. The host owns insertion and removal of the root.
-export function mountScene(root, {autoplay=true, dark, speedPercent, electric=true}={}) {
+export function mountScene(root, {autoplay=true, dark, speedPercent, electric=true, playSettings}={}) {
  if (!root?.querySelector || !root.ownerDocument) throw new TypeError('Expected a scene root');
  const document=root.ownerDocument, window=document.defaultView;
  const events=new AbortController();
  const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
- let disposed=false, paused=false, count=0, parkedAt=null;
- const enabled=()=>!disposed&&visible&&!document.hidden&&!paused&&!reduce.matches;
+ const timer=createSceneClock(),settings=createPlaySettings(playSettings),profiles=createProfiles();
+ let count=0;
+ const enabled=()=>!timer.disposed&&visible&&!document.hidden&&!timer.paused&&!reduce.matches;
 function supportCharge(){
  let cfg,state,cascade,energy;
  function clear(){state=null;cascade?.clear();energy?.clear()}
@@ -225,7 +226,7 @@ function supportCharge(){
   residual(body){return energy?.read(body)??0},
   contact(event,gain,power){if(!game.release)return energy?.contact(event,gain,power,()=>cascade.strike(event,gain,power,Math.min(tw,th),hold?.body))},
   decay(ms,apart){energy?.advance(ms,apart)},
-  advance(ms){if(!game)clear();else if(game.release)cascade?.clear();else cascade?.advance(ms*rate,game.bodies,Math.min(tw,th),hold?.body)},get level(){return state?.q??0}}
+  advance(ms){if(!game)clear();else if(game.release)cascade?.clear();else cascade?.advance(ms*timer.rate,game.bodies,Math.min(tw,th),hold?.body)},get level(){return state?.q??0}}
 }
 
 
@@ -352,7 +353,7 @@ function shower(c,x,y,u,t,mode,power){
 let now=0,queue=[],active=[],locks=new Map(),session;
 function clear(){now=0;queue=[];active=[];locks.clear()}
 function impact(a,b,x,y,nx,ny,speed,kind='pair'){
- if(!cfg.enabled||!rate)return;
+ if(!cfg.enabled||!timer.rate)return;
  if(session!==game){clear();session=game}
  const power=clamp(speed/(9*Math.min(tw,th)));
 
@@ -437,7 +438,7 @@ const effects=impactRenderer(presets[0]);
 const $=s=>root.querySelector(s),stage=$('main'),card=$('article'),canvas=$('canvas'),g=canvas.getContext('2d'),texture=document.createElement('canvas'),b=texture.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const options={gravityStrength:1,gravitySoftening:.15,gravityFalloff:1.6};
-let paper,w,h,x,y,cw,ch,tw,th,d,pieces=[],order=[],start=0,ready=false,seen=false,visible=false;
+let paper,w,h,x,y,cw,ch,tw,th,d,pieces=[],order=[],ready=false,seen=false,visible=false;
 function rect(el){const a=el.getBoundingClientRect(),r=card.getBoundingClientRect();return [a.left-r.left,a.top-r.top,a.width,a.height]}
 function box(x,y,w,h,r,fill,stroke){
  b.beginPath();b.roundRect(x+.5,y+.5,w-1,h-1,r);b.fillStyle=fill;b.fill();b.lineWidth=1;b.strokeStyle=stroke;b.stroke()
@@ -513,7 +514,7 @@ function paint(p){
 
  const angle=p.spin,ax=Math.sin(angle*.85)*.52,ay=Math.sin(angle)*.6+p.yaw,az=angle*.28+(p.roll||0);
  const a=Math.cos(ax),s=Math.sin(ax),b=Math.cos(ay),t=Math.sin(ay),c=Math.cos(az),q=Math.sin(az);
- const closing=brake||elapsed>=returnAt;
+ const closing=brake||timer.elapsed>=returnAt;
  const seal=closing?smooth(clamp(u/.035)):1;
  const size=1;
  const depth=Math.min(tw,th)*smooth(clamp(u*4));
@@ -624,7 +625,7 @@ function prepareLightning(){
  }
 }
 function drawArc(line,dark){
- const age=elapsed-line.flashAt;
+ const age=timer.elapsed-line.flashAt;
  if(age<0||age>380)return;
  const tail=age-line.run;
  const primary=clamp(age/9)*(1-smooth(clamp(tail/145)));
@@ -648,7 +649,7 @@ function drawArc(line,dark){
  stroke(.82,1,dark?'#c3f5ff':'#60d4ff')
 }
 function impactLight(p,dark){
- const age=elapsed-p.flashAt;
+ const age=timer.elapsed-p.flashAt;
  if(age<0||age>=335)return;
  const [cx,cy]=p.impact;
  const strength=clamp(age/13)*(1-smooth(clamp((age-60)/275)));
@@ -665,11 +666,11 @@ function fissure(p){
  if(u>=.37||p.motion>.1)return;
  const dark=root.classList.contains('dark');
  g.save();g.translate(x,y);g.lineCap='round';g.lineJoin='round';
- if(electric&&!brake&&elapsed<orbit.start)impactLight(p,dark);
+ if(electric&&!brake&&timer.elapsed<orbit.start)impactLight(p,dark);
  for(const line of p.lines){
   const {points,from,to,kind,width}=line;
   if(kind!==2){
-   if(electric&&!brake&&elapsed<orbit.start)drawArc(line,dark);
+   if(electric&&!brake&&timer.elapsed<orbit.start)drawArc(line,dark);
    continue
   }
   if(u<=from)continue;
@@ -682,7 +683,7 @@ function fissure(p){
    g.lineTo(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)
   }
   const open=smooth(clamp((u-.135)/.135));
-  const strength=(brake||elapsed>=returnAt?smooth(clamp((u-.17)/.15)):1)*fade*clamp((u-from)/Math.min(.029,to-from));
+  const strength=(brake||timer.elapsed>=returnAt?smooth(clamp((u-.17)/.15)):1)*fade*clamp((u-from)/Math.min(.029,to-from));
   g.lineWidth=width*(.6+1.55*open);
   g.globalAlpha=strength*.9;
   g.strokeStyle=dark?'#090b11':'#5c3223';g.stroke();
@@ -748,7 +749,7 @@ function render(){
  p.opacity=p.delay===.58?1:1-smooth(clamp((travel-.80)/.20));
  p.spin=(r+.085*gap)*(i%2?1:-1);p.z=.46*energy*p.motion+Math.sin(flight*Math.PI)*.52-.65*travel;
  p.roll=0;p.yaw=0;
- if(!brake&&elapsed>orbit.start&&elapsed<returnAt&&p.slot!==undefined)orbitPose(p,(elapsed-orbit.start)/orbit.duration);
+ if(!brake&&timer.elapsed>orbit.start&&timer.elapsed<returnAt&&p.slot!==undefined)orbitPose(p,(timer.elapsed-orbit.start)/orbit.duration);
  if(game)displace(p)
  }
  order=pieces.slice().sort((a,b)=>hold?.index===a.i?1:hold?.index===b.i?-1:a.z-b.z);
@@ -763,18 +764,18 @@ function render(){
 }
 function reset(){
  effects?.clear();overload.clear();
- frames.park();running=false;paused=false;parkedAt=null;releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
+ frames.park();timer.reset();releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
  if(g){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height)}
 }
 const speed=$('#speed');
-const idleDelay=1000*(1+Math.sqrt(5))/2;
-let game=null,brake=null,sample=null,hold=null,resume=400;
-let elapsed=0,previous=0,running=false,rate=1,lastAmount=0;
+const {idleDelay}=settings;
+let game=null,brake=null,sample=null,hold=null;
+let lastAmount=0;
 function phase(){
- if(!running)return 'idle';
+ if(!timer.running)return 'idle';
  if(game)return game.release?'restore':'play';
- if(brake)return elapsed<brake.turn?'brake':'return';
- return elapsed<9000?'out':elapsed<returnAt?'orbit':'return'
+ if(brake)return timer.elapsed<brake.turn?'brake':'return';
+ return timer.elapsed<9000?'out':timer.elapsed<returnAt?'orbit':'return'
 }
 function startGame(now){
  const [left,top,width,height]=rect($('a'));
@@ -801,10 +802,7 @@ function position(e){
  const rect=stage.getBoundingClientRect();
  return {x:e.clientX-rect.left,y:e.clientY-rect.top-stage.clientTop}
 }
-const settings=Object.freeze({
- minOpacity:.32, drag:1.35, recall:.055,
- restoreFloor:.4, minReturn:618, maxReturn:2618
-});
+
 function activeFace(p,X,Y){
  if(!p.motion||!p.projected||p.opacity<settings.minOpacity)return false;
  const points=p.projected;
@@ -823,12 +821,12 @@ function freeCube(X,Y){
 function interruptReturn(){
  if(!game.release)return;
  for(const a of game.bodies)if(a.alive){
-  a.drive=(Math.max(rate,settings.restoreFloor)-rate)/(1-rate||1)
+  a.drive=(Math.max(timer.rate,settings.restoreFloor)-timer.rate)/(1-timer.rate||1)
  }
  game.release=null
 }
 function hover(e){
- if(!enabled()||!running||!rate||e.pointerType!=='mouse')return;
+ if(!enabled()||!timer.running||!timer.rate||e.pointerType!=='mouse')return;
  if(e.target.closest('a')){sample=null;return}
  const now=performance.now(),{x:X,y:Y}=position(e),down=e.type==='pointerdown';
  if(down&&e.button!==0)return;
@@ -846,14 +844,14 @@ function hover(e){
  sample={x:X,y:Y,time:now};
  const hit=freeCube(X,Y);
  const onCard=pieces.some(p=>!p.motion&&Math.abs(X-p.cx)<=tw/2&&Math.abs(Y-p.cy)<=th/2);
- if(!brake&&elapsed<orbit.start){
+ if(!brake&&timer.elapsed<orbit.start){
   if(!hit&&!onCard)return;
-  const origin=Math.min(9000,elapsed),duration=Math.min(650,2*(9000-origin));
-  brake={origin,duration,peak:origin+duration/2,turn:elapsed+duration,armed:false};
+  const origin=Math.min(9000,timer.elapsed),duration=Math.min(650,2*(9000-origin));
+  brake={origin,duration,peak:origin+duration/2,turn:timer.elapsed+duration,armed:false};
   return
  }
  if(brake&&!brake.armed){
-  if(elapsed<brake.turn||(!down&&old&&now-old.time<200))return;
+  if(timer.elapsed<brake.turn||(!down&&old&&now-old.time<200))return;
   brake.armed=true
  }
  if(down){
@@ -943,7 +941,7 @@ function groups(list,step){
  for(const a of list){
   const island=islandRoot(a);
   if(island.driven)a.drive=1;
-  a.clock=rate+(1-rate)*a.drive
+  a.clock=timer.rate+(1-timer.rate)*a.drive
  }
 }
 function solve(step){
@@ -996,9 +994,9 @@ function itinerary(a){
  const W=c.rx+16+pad,H=c.ry+16+pad;
  const start={x:a.x,y:a.y},end={x:0,y:0,vx:0,vy:0,spin:0};
  const slot=pieces[a.id].slot;
- if(!brake&&slot!==undefined&&elapsed>orbit.start&&elapsed<returnAt){
+ if(!brake&&slot!==undefined&&timer.elapsed>orbit.start&&timer.elapsed<returnAt){
   const at=t=>{const p={slot,px:0,py:0,spin:0};orbitPose(p,(t-orbit.start)/orbit.duration);return p};
-  const u=at(elapsed),v=at(elapsed+1);
+  const u=at(timer.elapsed),v=at(timer.elapsed+1);
   end.vx=(v.px-u.px)*1000;end.vy=(v.py-u.py)*1000;end.spin=(v.spin-u.spin)*1000
  }
  return game.bounds.route(a,game.button,end)
@@ -1008,7 +1006,7 @@ function restore(){
  const routes=game.bodies.map(a=>{
   if(!a.alive)return null;
   const route=itinerary(a);length=Math.max(length,route.length);
-  const factor=(a.clock||rate)/Math.max(rate,settings.restoreFloor);
+  const factor=(a.clock||timer.rate)/Math.max(timer.rate,settings.restoreFloor);
   a.vx*=factor;a.vy*=factor;a.turn*=factor;a.omega*=factor;
   a.roll=Math.atan2(Math.sin(a.roll),Math.cos(a.roll));
   return route
@@ -1024,7 +1022,7 @@ function guide(a,key,velocity,dest,finalSpeed,remaining,dt){
 }
 function restoreStep(ms,scale){
  const back=game.release,D=back.duration,t=back.time/D,next=(back.time+ms)/D;
- const dt=ms/1000,left=(D-back.time)/1000,blend=rate/scale;
+ const dt=ms/1000,left=(D-back.time)/1000,blend=timer.rate/scale;
  const list=game.active;list.length=0;
  back.strength=1-smooth(clamp((next-.24)/.54));
  for(const a of game.bodies)if(a.alive){
@@ -1049,104 +1047,92 @@ function updateGame(now,dt){
   game.fade=clamp(game.fade+dt/140);
   let remaining=Math.min(dt,100)/1000;
   while(remaining>0){
-   const step=Math.min(remaining,1/contact.hz);game.age+=step*rate;
+   const step=Math.min(remaining,1/contact.hz);game.age+=step*timer.rate;
    solve(step);
    remaining-=step
   }
   return
  }
- const back=game.release,scale=Math.max(rate,settings.restoreFloor);
+ const back=game.release,scale=Math.max(timer.rate,settings.restoreFloor);
  let remaining=Math.min(dt*scale,back.duration-back.time);
  while(remaining>1e-8){
   const step=Math.min(remaining,1000/contact.hz);
   restoreStep(step,scale);remaining-=step
  }
  if(back.duration-back.time<1e-6){
-  overload.clear();game=null;resume=!brake&&elapsed>orbit.start&&elapsed<returnAt?400:0;sample=null
+  overload.clear();game=null;timer.resumeAfterGame(!brake&&timer.elapsed>orbit.start&&timer.elapsed<returnAt);sample=null
  }
 }
 function advance(now){
- const dt=Math.max(0,now-previous);
- if(rate)overload.advance(dt);
- if(rate)effects?.advance(dt*Math.max(.55,rate));
- if(game){
-  if(rate)updateGame(now,dt);
-  else game.last+=dt
- }else{
-  resume=Math.min(400,resume+(rate?dt:0));
-  elapsed+=dt*rate*smooth(resume/400)
- }
- previous=Math.max(previous,now)
+ const dt=timer.step(now,!!game);
+ if(!dt)return;
+ overload.advance(dt);
+ effects?.advance(dt*Math.max(.55,timer.rate));
+ if(game)updateGame(now,dt)
 }
 speed.oninput=()=>{
- if(running&&enabled())advance(performance.now());
- rate=speed.valueAsNumber/100;if(!rate)releaseHold();
- const label=rate?speed.value+' %':'Arrêt';
+ if(timer.running&&enabled())advance(performance.now());
+ timer.setRate(speed.valueAsNumber/100);sync();
+ const label=timer.rate?speed.value+' %':'Arrêt';
  $('output').textContent=label;speed.setAttribute('aria-valuetext',label);
- if(running&&enabled()){frames.park();tick(previous)}
+ if(timer.running&&enabled()){frames.park();tick(timer.previous)}
 };
-const frames=createFrameLoop(tick,()=>running&&enabled());
+const frames=createFrameLoop(tick,()=>timer.running&&enabled());
 function tick(now){
  advance(now);
  let amount;
  if(brake){
   const {origin,duration,peak,turn}=brake;
-  if(elapsed<turn){
-   const t=1-(turn-elapsed)/duration;
+  if(timer.elapsed<turn){
+   const t=1-(turn-timer.elapsed)/duration;
    amount=(origin+duration*(t-t*t/2))/9000
   }else{
-   const t=clamp((elapsed-turn)/(1250+peak*.52));
+   const t=clamp((timer.elapsed-turn)/(1250+peak*.52));
    if(t>=1){reset();return}
    amount=peak/9000*(1-smooth(t))
   }
  }else{
-  if(elapsed>=returnAt+5500){reset();return}
-  amount=elapsed<9000?clamp(elapsed/9000):1-clamp((elapsed-returnAt)/5500)
+  if(timer.elapsed>=returnAt+5500){reset();return}
+  amount=timer.elapsed<9000?clamp(timer.elapsed/9000):1-clamp((timer.elapsed-returnAt)/5500)
  }
  lastAmount=amount;
  for(const p of pieces)p.u=clamp((amount-p.delay)/.42);
- try{render();count++;if(rate)frames.wake()}catch{reset();ready=false}
+ try{render();count++;if(timer.rate)frames.wake()}catch{reset();ready=false}
 }
 function play(){
- if(disposed||!ready||reduce.matches||document.hidden)return;
- paused=false;parkedAt=null;resume=400;
- running=true;elapsed=lastAmount=0;previous=start=performance.now();frames.wake()
+ if(timer.disposed||!ready||reduce.matches||document.hidden)return;
+ lastAmount=0;timer.start(performance.now());sync()
 }
 function sync(){
- if(disposed)return;
- if(!enabled()||!rate){
-  frames.park();
-  if(parkedAt===null)parkedAt=performance.now();
-  releaseHold();
- }else if(running){
-  const now=performance.now();
-  if(parkedAt!==null&&game)game.last+=now-parkedAt;
-  parkedAt=null;previous=now;frames.wake()
- }
+ if(timer.disposed)return;
+ const delay=timer.sync(performance.now(),enabled());
+ if(game)game.last+=delay;
+ if(!enabled()||!timer.rate){frames.park();releaseHold()}
+ else if(timer.running)frames.wake()
 }
 listen(reduce,'change',reset);
 listen(document,'visibilitychange',sync);
 listen(canvas,'contextlost',()=>{reset();ready=false});
 listen(canvas,'contextrestored',build);
 const resize=new ResizeObserver(()=>{
- if(ready&&!disposed&&(stage.clientWidth!==w||stage.clientHeight!==h)){
-  const replay=running,stop=paused;build();
-  if(replay){play();paused=stop;sync()}
+ if(ready&&!timer.disposed&&(stage.clientWidth!==w||stage.clientHeight!==h)){
+  const replay=timer.running,stop=timer.paused;build();
+  if(replay){play();timer.pause(stop);sync()}
  }
 });
 const visibility=new IntersectionObserver(([entry])=>{
- if(disposed)return;
+ if(timer.disposed)return;
  visible=entry.isIntersecting&&entry.intersectionRatio>=.12;
- if(visible&&!seen){seen=true;if(autoplay&&!running)play()}
+ if(visible&&!seen){seen=true;if(autoplay&&!timer.running)play()}
  sync()
 },{threshold:[0,.12]});
 async function init(){
  root.classList.toggle('dark',dark??matchMedia('(prefers-color-scheme: dark)').matches);
  await Promise.all([document.fonts.load('16px Plex'),document.fonts.load('600 16px Inter'),document.fonts.ready]);
- if(disposed)return;
+ if(timer.disposed)return;
  build();resize.observe(stage);visibility.observe(stage)
 }
-const profile=$('#profile'),saved=presets.slice(),tuningPanel=$('#tuning');
+const profile=$('#profile'),tuningPanel=$('#tuning');
 const labels=['Intensité des effets','Intensité de l’arc','Longueur de l’arc','Intensité · obstacles','Longueur · obstacles','Branches','Durée','Reflets','Particules','Rayons des chocs'];
 const roles={button:'Bouton',orange:'Cubes orange',blue:'Cubes bleus',left:'Paroi gauche',right:'Paroi droite',top:'Plafond',bottom:'Sol'};
 const materialNames={insulator:'Isolant',stone:'Pierre',steel:'Acier',neutral:'Référence',alloy:'Alliage',copper:'Cuivre'};
@@ -1172,13 +1158,13 @@ Object.entries(chargeRanges).forEach(([k,[min,max]],i)=>{
  input.oninput=()=>setCharge(k,input.valueAsNumber)
 });
 function refreshMaterials(){
- const c=saved[selected].charge;
+ const c=profiles.current.charge;
  $('#chargeEnabled').checked=c.enabled;
  for(const k of Object.keys(chargeRanges)){
   const input=$('#'+k);input.value=c[k];
   input.parentElement.querySelector('span').textContent=c[k]+(k.endsWith('Ms')?' ms':k==='fanAngle'?'°':['chainLimit','blastRays'].includes(k)?'':' %')
  }
- const {electricity:e,impacts}=saved[selected],role=roleInput.value,key=e.bindings[role];
+ const {electricity:e,impacts}=profiles.current,role=roleInput.value,key=e.bindings[role];
  $('#conduct').checked=e.enabled;
  materialInput.replaceChildren(...Object.keys(e.materials).map(k=>new Option(materialNames[k]??k,k)));
  materialInput.value=key;
@@ -1199,19 +1185,17 @@ $('#conduct').onchange=e=>applyMaterial({enabled:e.target.checked});
 materialInput.onchange=()=>applyMaterial({bindings:{...current().electricity.bindings,[roleInput.value]:materialInput.value}});
 $('#coefficient').oninput=e=>applyMaterial({materials:{...current().electricity.materials,[materialInput.value]:e.target.valueAsNumber}});
 for(const id of ['lengthResponse','durationResponse'])$('#'+id).oninput=e=>applyMaterial({[id]:e.target.valueAsNumber});
-let selected=0;
-function configure(input){
- const options=createSceneOptions(input);
+function configure(input){applyOptions(profiles.save(input))}
+function applyOptions(options){
  materials=createMaterialModel(options.electricity);
  effects.configure(options);overload.configure(options);
- saved[selected]=options;
  speed.value=options.speedPercent;
  speed.oninput();
  refresh()
 }
-function current(){return createSceneOptions({...saved[selected],speedPercent:speed.valueAsNumber})}
+function current(){return createSceneOptions({...profiles.current,speedPercent:speed.valueAsNumber})}
 function refresh(){refreshMaterials();
- const {impacts:v}=saved[selected];
+ const {impacts:v}=profiles.current;
  $('#enabled').checked=v.enabled;
  $('#look').value=v.style;
  for(const name of Object.keys(ranges)){
@@ -1231,18 +1215,11 @@ Object.entries(ranges).forEach(([name,[min,max]],i)=>{
 });
 $('#enabled').onchange=e=>edit('enabled',e.target.checked);
 $('#look').onchange=e=>edit('style',e.target.value);
-profile.onchange=()=>{
- if(rate)saved[selected]=current();
- selected=profile.selectedIndex;
- const options=saved[selected];
- const paused=!rate;
- configure(paused?{...options,speedPercent:0}:options);
- saved[selected]=options
-};
+profile.onchange=()=>applyOptions(profiles.select(profile.selectedIndex,speed.valueAsNumber));
 $('#settings').onclick=()=>{tuningPanel.hidden=!tuningPanel.hidden;$('#settings').setAttribute('aria-expanded',String(!tuningPanel.hidden))};
 $('#close').onclick=()=>{$('#settings').click();$('#settings').focus()};
 listen(root,'keydown',e=>{if(e.key==='Escape'&&!tuningPanel.hidden)$('#close').click()});
-$('#defaults').onclick=()=>configure(presets[selected]);
+$('#defaults').onclick=()=>configure(profiles.defaults);
 $('#export').onclick=()=>{
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current(),null,2)],{type:'application/json'}));
  link.href=url;link.download='PhiMotion-impacts.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
@@ -1253,38 +1230,38 @@ configure({...initial,speedPercent:speedPercent??initial.speedPercent,
  impacts:{...initial.impacts,enabled:electric}});
 $('#six').onclick=()=>{
  if(!ready||reduce.matches)return;
- reset();play();frames.park();elapsed=10600;tick(previous)
+ reset();play();frames.park();timer.seek(10600);tick(timer.previous)
 };
 $('#replay').onclick=()=>{reset();play()};
 const initialized=init().catch(()=>{reset();ready=false});
 return {
  initialized,
- snapshot:()=>({frames:count,phase:phase(),elapsed,rate,ready,held:!!hold,
+ snapshot:()=>({frames:count,phase:phase(),elapsed:timer.elapsed,rate:timer.rate,ready,held:!!hold,
   electric:current().electricity.enabled,dark:root.classList.contains('dark'),
-  state:disposed?'disposed':reduce.matches?'reduced':!ready?'loading':!running?'idle':paused||!rate?'paused':!enabled()?'suspended':'running'}),
- play(){if(disposed||!ready)return;reset();play();sync()},
- pause(value){if(disposed||!running)return;paused=value;sync()},
+  state:timer.disposed?'disposed':reduce.matches?'reduced':!ready?'loading':!timer.running?'idle':timer.paused||!timer.rate?'paused':!enabled()?'suspended':'running'}),
+ play(){if(timer.disposed||!ready)return;reset();play();sync()},
+ pause(value){if(timer.disposed||!timer.running)return;timer.pause(value);sync()},
  restore(){
-  if(disposed||!running)return;
-  paused=false;releaseHold();if(game&&!game.release)restore();overload.clear();
+  if(timer.disposed||!timer.running)return;
+  timer.pause(false);releaseHold();if(game&&!game.release)restore();overload.clear();
   const fraction=lastAmount;
-  brake=null;elapsed=returnAt+(1-clamp(fraction))*5500;sync()
+  brake=null;timer.seek(returnAt+(1-clamp(fraction))*5500);sync()
  },
- setRate(percent){if(!disposed&&Number.isFinite(percent)){speed.value=percent;speed.oninput();sync()}},
+ setRate(percent){if(!timer.disposed&&Number.isFinite(percent)){speed.value=percent;speed.oninput();sync()}},
  setDark(value){
-  if(disposed)return;
+  if(timer.disposed)return;
   root.classList.toggle('dark',value);
   if(!ready)return;
-  paintTexture();if(running)render()
+  paintTexture();if(timer.running)render()
  },
  setElectric(value){
-  if(disposed)return;
+  if(timer.disposed)return;
   electric=Boolean(value);const cfg=current();
   configure({...cfg,impacts:{...cfg.impacts,enabled:value},electricity:{...cfg.electricity,enabled:value}})
  },
  destroy(){
-  if(disposed)return;
-  disposed=true;events.abort();resize.disconnect();visibility.disconnect();reset();frames.dispose();
+  if(timer.disposed)return;
+  timer.dispose();events.abort();resize.disconnect();visibility.disconnect();reset();frames.dispose();
   for(const node of root.querySelectorAll('button,input,select'))node.onclick=node.oninput=node.onchange=null;
   ready=false;pieces=[];order=[];canvas.width=texture.width=0
  }

@@ -1,0 +1,71 @@
+{
+  "baseline": "dd80945739239004e598dfcbef23a53caf6b35d8",
+  "atlas": "88d54d6bcfa953b321a682682468c0882e35f3d8",
+  "groups": [
+    {
+      "id": "icons",
+      "shipped": true,
+      "files": [
+        "src/index.js",
+        "src/domain.js",
+        "src/configuration.js",
+        "src/quality.js",
+        "src/texture.js",
+        "src/cloud.js",
+        "src/cube.js",
+        "src/render.js"
+      ],
+      "inputs": "root, textures, options",
+      "outputs": "icon controls and render",
+      "ownership": "one instance per root"
+    },
+    {
+      "id": "shared",
+      "shipped": true,
+      "files": [
+        "src/math.js",
+        "src/motion.js",
+        "src/lifecycle.js",
+        "src/projection.js"
+      ],
+      "inputs": "time, dimensions, progress, seed",
+      "outputs": "frame scheduling, poses and vertices",
+      "ownership": "pure calculations, one clock handle per scene"
+    },
+    {
+      "id": "panel",
+      "shipped": false,
+      "files": [
+        "examples/contact-charge/scene.js",
+        "examples/contact-charge/settings.js"
+      ],
+      "inputs": "root, profile, visibility, pointer",
+      "outputs": "controls, canvas frames and teardown",
+      "ownership": "one adapter per panel, no shared state"
+    },
+    {
+      "id": "physics",
+      "shipped": false,
+      "files": [
+        "examples/contact-charge/contacts.js",
+        "examples/contact-charge/boundaries.js"
+      ],
+      "inputs": "bodies, timestep, obstacles",
+      "outputs": "corrected poses and impacts",
+      "ownership": "scene-local mutable bodies and contact history"
+    },
+    {
+      "id": "electricity",
+      "shipped": false,
+      "files": [
+        "examples/contact-charge/materials.mjs",
+        "examples/contact-charge/conductivity.mjs",
+        "examples/contact-charge/residual-charge.mjs",
+        "examples/contact-charge/cascade.mjs"
+      ],
+      "inputs": "materials, contact, pressure, elapsed time",
+      "outputs": "energy, impulses and pulses",
+      "ownership": "scene-local charge and cooldowns"
+    }
+  ]
+}

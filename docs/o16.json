@@ -1,0 +1,187 @@
+{
+  "baseline": "8bacea88f897c4a13ddd0318aebdbcfb32f0dcc5",
+  "nodes": [
+    {
+      "key": "index",
+      "path": "src/index.js",
+      "imports": [
+        "lifecycle",
+        "domain",
+        "cloud",
+        "render"
+      ],
+      "fr": "API, DOM, pointeurs et cycle de vie",
+      "en": "API, DOM, pointers and lifecycle"
+    },
+    {
+      "key": "domain",
+      "path": "src/domain.js",
+      "imports": [
+        "math",
+        "configuration",
+        "motion",
+        "quality",
+        "texture"
+      ],
+      "fr": "Façade interne de réexport",
+      "en": "Internal re-export facade"
+    },
+    {
+      "key": "configuration",
+      "path": "src/configuration.js",
+      "imports": [],
+      "fr": "Validation, thème et préréglages",
+      "en": "Validation, theme and presets"
+    },
+    {
+      "key": "math",
+      "path": "src/math.js",
+      "imports": [],
+      "fr": "Calculs déterministes",
+      "en": "Deterministic math"
+    },
+    {
+      "key": "motion",
+      "path": "src/motion.js",
+      "imports": [
+        "math"
+      ],
+      "fr": "Progression, explosion et distance de vol",
+      "en": "Progress, explosion and flight distance"
+    },
+    {
+      "key": "quality",
+      "path": "src/quality.js",
+      "imports": [],
+      "fr": "Cadence et niveau de détail",
+      "en": "Frame timing and level of detail"
+    },
+    {
+      "key": "texture",
+      "path": "src/texture.js",
+      "imports": [],
+      "fr": "Échantillonnage RGBA par fragment",
+      "en": "Per-fragment RGBA sampling"
+    },
+    {
+      "key": "cloud",
+      "path": "src/cloud.js",
+      "imports": [
+        "domain"
+      ],
+      "fr": "Capture et restitution des fragments",
+      "en": "Fragment capture and release"
+    },
+    {
+      "key": "lifecycle",
+      "path": "src/lifecycle.js",
+      "imports": [],
+      "fr": "Planification, suspension et arrêt des trames",
+      "en": "Schedule, park and dispose frames"
+    },
+    {
+      "key": "projection",
+      "path": "src/projection.js",
+      "imports": [],
+      "fr": "Sommets et projection des cubes",
+      "en": "Cube vertices and projection"
+    },
+    {
+      "key": "cube",
+      "path": "src/cube.js",
+      "imports": [
+        "projection"
+      ],
+      "fr": "Dessin des faces des icônes",
+      "en": "Draw icon faces"
+    },
+    {
+      "key": "render",
+      "path": "src/render.js",
+      "imports": [
+        "cube",
+        "domain"
+      ],
+      "fr": "Composition Canvas et textures",
+      "en": "Canvas composition and textures"
+    },
+    {
+      "key": "scene",
+      "path": "examples/contact-charge/scene.js",
+      "imports": [
+        "boundaries",
+        "contacts",
+        "lifecycle",
+        "projection",
+        "math",
+        "motion",
+        "settings",
+        "conductivity",
+        "materials",
+        "residual-charge",
+        "cascade"
+      ],
+      "fr": "Orchestration, simulation, dessin et commandes de la carte",
+      "en": "Card orchestration, simulation, drawing and controls"
+    },
+    {
+      "key": "settings",
+      "path": "examples/contact-charge/settings.js",
+      "imports": [
+        "materials",
+        "conductivity"
+      ],
+      "fr": "Plages et profils de démonstration",
+      "en": "Demo ranges and profiles"
+    },
+    {
+      "key": "contacts",
+      "path": "examples/contact-charge/contacts.js",
+      "imports": [
+        "math"
+      ],
+      "fr": "Contacts entre silhouettes projetées",
+      "en": "Projected silhouette contacts"
+    },
+    {
+      "key": "boundaries",
+      "path": "examples/contact-charge/boundaries.js",
+      "imports": [
+        "math",
+        "contacts"
+      ],
+      "fr": "Parois, obstacle et retour",
+      "en": "Walls, obstacle and return"
+    },
+    {
+      "key": "materials",
+      "path": "examples/contact-charge/materials.mjs",
+      "imports": [
+        "conductivity"
+      ],
+      "fr": "Matériaux par rôle",
+      "en": "Material assignment by role"
+    },
+    {
+      "key": "conductivity",
+      "path": "examples/contact-charge/conductivity.mjs",
+      "imports": [],
+      "fr": "Coefficients et réponse électrique",
+      "en": "Coefficients and electrical response"
+    },
+    {
+      "key": "residual-charge",
+      "path": "examples/contact-charge/residual-charge.mjs",
+      "imports": [],
+      "fr": "Charge après relâchement",
+      "en": "Charge after release"
+    },
+    {
+      "key": "cascade",
+      "path": "examples/contact-charge/cascade.mjs",
+      "imports": [],
+      "fr": "Propagation et relais",
+      "en": "Propagation and relays"
+    }
+  ]
+}

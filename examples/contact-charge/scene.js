@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { faces, interact, releaseGrip } from "./interaction.js";
+import { bindPointer } from "./pointer.js";
 import { createBoundaries, obstacle } from "./boundaries.js";
 import { createContacts, contact, physicalDepth, radius } from "./contacts.js";
 import { createSceneClock, createFrameLoop } from "../../src/lifecycle.js";
@@ -508,7 +510,6 @@ function scheduleFractures(){
  for(const p of pieces)p.delay=.58*(p.delay/time);
 }
 
-const faces=[[0,1,3],[1,5,2],[4,0,7],[3,2,7],[4,5,0],[5,4,6]];
 function paint(p){
  const {motion:u,i,sx,sy,px,py}=p;
 
@@ -764,12 +765,12 @@ function render(){
 }
 function reset(){
  effects?.clear();overload.clear();
- frames.park();timer.reset();releaseHold();sample=null;game=null;brake=null;stage.classList.remove('active');
+ frames.park();timer.reset();releaseHold();gesture.sample=null;game=null;brake=null;stage.classList.remove('active');
  if(g){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height)}
 }
 const speed=$('#speed');
 const {idleDelay}=settings;
-let game=null,brake=null,sample=null,hold=null;
+let game=null,brake=null,hold=null;
 let lastAmount=0;
 function phase(){
  if(!timer.running)return 'idle';
@@ -798,119 +799,31 @@ function displace(p){
  p.opacity+=(1-p.opacity)*a.lift;
  p.z=physicalDepth(a,tw)
 }
-function position(e){
- const rect=stage.getBoundingClientRect();
- return {x:e.clientX-rect.left,y:e.clientY-rect.top-stage.clientTop}
-}
-
-function activeFace(p,X,Y){
- if(!p.motion||!p.projected||p.opacity<settings.minOpacity)return false;
- const points=p.projected;
- for(const [j,k,l] of faces){
-  const [x0,y0]=points[j],ux=points[k][0]-x0,uy=points[k][1]-y0;
-  const vx=points[l][0]-x0,vy=points[l][1]-y0,det=ux*vy-uy*vx;
-  if(det<.08)continue;
-  const dx=X-x0,dy=Y-y0,s=dx*vy-dy*vx,t=ux*dy-uy*dx;
-  if(s>=0&&s<=det&&t>=0&&t<=det)return {j,k,l,s:s/det,t:t/det}
- }
- return false
-}
-function freeCube(X,Y){
- for(let i=order.length-1;i>=0;i--)if(activeFace(order[i],X,Y))return order[i]
-}
-function interruptReturn(){
- if(!game.release)return;
- for(const a of game.bodies)if(a.alive){
-  a.drive=(Math.max(timer.rate,settings.restoreFloor)-timer.rate)/(1-timer.rate||1)
- }
- game.release=null
-}
-function hover(e){
- if(!enabled()||!timer.running||!timer.rate||e.pointerType!=='mouse')return;
- if(e.target.closest('a')){sample=null;return}
- const now=performance.now(),{x:X,y:Y}=position(e),down=e.type==='pointerdown';
- if(down&&e.button!==0)return;
- if(hold){
-  if(e.pointerId===hold.id){
-   const ms=Math.max(5,now-hold.time),mix=1-Math.exp(-ms/30);
-   hold.vx+=((X-hold.X)*1000/ms-hold.vx)*mix;
-   hold.vy+=((Y-hold.Y)*1000/ms-hold.vy)*mix;
-   hold.time=game.last=now;hold.X=X;hold.Y=Y
-  }
-  return
- }
- const old=sample;
- if(old&&X===old.x&&Y===old.y&&!down)return;
- sample={x:X,y:Y,time:now};
- const hit=freeCube(X,Y);
- const onCard=pieces.some(p=>!p.motion&&Math.abs(X-p.cx)<=tw/2&&Math.abs(Y-p.cy)<=th/2);
- if(!brake&&timer.elapsed<orbit.start){
-  if(!hit&&!onCard)return;
-  const origin=Math.min(9000,timer.elapsed),duration=Math.min(650,2*(9000-origin));
-  brake={origin,duration,peak:origin+duration/2,turn:timer.elapsed+duration,armed:false};
-  return
- }
- if(brake&&!brake.armed){
-  if(timer.elapsed<brake.turn||(!down&&old&&now-old.time<200))return;
-  brake.armed=true
- }
- if(down){
-  if(!hit||e.button!==0)return;
-  if(!game)startGame(now);
-  game.last=now;interruptReturn();
-  const body=game.bodies[hit.i];body.alive=true;
-  const {j,k,l,s,t}=activeFace(hit,X,Y);
-  const grip=vertices[j].map((v,n)=>v+s*(vertices[k][n]-v)+t*(vertices[l][n]-v));
-  hold={body,index:hit.i,grip,id:e.pointerId,X,Y,time:now,vx:0,vy:0};
-  stage.setPointerCapture(e.pointerId);stage.style.userSelect='none';e.preventDefault();return
- }
- const span=old?now-old.time:Infinity;
- const dx=span<180?X-old.x:0,dy=span<180?Y-old.y:0;
- const distance=Math.hypot(dx,dy),velocity=distance/Math.max(4,span);
- const speedWeight=velocity/(velocity+.64),reach=1.48*Math.min(tw,th);
- const swept=p=>{
-  const rx=p.px-X,ry=p.py-Y;
-  const t=distance?clamp(-(rx*dx+ry*dy)/(distance*distance)):0;
-  return [rx+t*dx,ry+t*dy]
- };
- // Only contact with visible material can start play or extend the idle timer.
- if(!hit&&!onCard&&!pieces.some(p=>{
-  if(p.opacity<settings.minOpacity)return false;
-  const [ox,oy]=swept(p);return Math.hypot(ox/tw,oy/th)<.52
- }))return;
- if(!game)startGame(now);
- let affected=false;
- for(const p of pieces){
-  if(p.opacity<settings.minOpacity)continue;
-  const [ox,oy]=swept(p),r=Math.hypot(ox,oy);
-  const force=smooth(clamp(1-r/reach));
-  if(!force)continue;
-  const a=game.bodies[p.i];
-  affected=true;a.alive=true;
-  const kick=force*(old&&span<180?Math.min(distance,reach)*(.95+speedWeight*2.7):reach*.85);
-  a.vx+=kick*((r?ox/r:Math.cos(a.seed))+.65*dx/(distance||1));
-  a.vy+=kick*((r?oy/r:Math.sin(a.seed))+.65*dy/(distance||1));
-  a.omega+=kick/reach*(Math.cos(a.seed)>0?1:-1)*1.8
- }
- if(affected){game.last=now;interruptReturn()}
-}
+const gesture={
+ sample:null,
+ get hold(){return hold}, set hold(value){hold=value}
+};
+const world={
+ timer,settings,orbit,startGame,
+ get pieces(){return pieces},get order(){return order},
+ get tw(){return tw},get th(){return th},
+ get game(){return game},
+ get brake(){return brake},set brake(value){brake=value}
+};
+const pointer=bindPointer({
+ stage,window,listen,
+ enabled:()=>enabled()&&timer.running&&timer.rate>0,
+ input:(intent,capture)=>interact(gesture,world,intent,capture),
+ leave:()=>{gesture.sample=null},
+ end:(id,launch)=>{if(id===undefined||hold?.id===id)releaseHold(launch)}
+});
 function releaseHold(throwing=false){
- if(!hold)return;
- const {id,body,vx,vy,time}=hold;
- if(throwing){
-  overload.release(hold);
-  const blend=.55*Math.exp(-(performance.now()-time)/70);
-  const scale=Math.max(1,Math.hypot(vx,vy)/(Math.min(tw,th)*11));
-  body.vx+=(vx/scale-body.vx)*blend;body.vy+=(vy/scale-body.vy)*blend
- }
- hold=null;sample=null;stage.style.userSelect='';
- if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
- if(game)game.last=performance.now()
+ const now=performance.now();
+ const id=releaseGrip(gesture,throwing,now,Math.min(tw,th),grip=>overload.release(grip));
+ if(id===undefined)return;
+ pointer.release(id);
+ if(game)game.last=now
 }
-for(const type of ['pointermove','pointerdown'])listen(stage,type,hover);
-for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(stage,type,e=>{if(hold?.id===e.pointerId)releaseHold(e.type==='pointerup')});
-listen(stage,'pointerleave',()=>{sample=null});
-listen(window,'blur',()=>releaseHold());
 // Contact islands share one integration clock while a grip drives them.
 function islandRoot(a){
  while(a.parent!==a.id){a.parent=game.bodies[a.parent].parent;a=game.bodies[a.parent]}
@@ -1060,7 +973,7 @@ function updateGame(now,dt){
   restoreStep(step,scale);remaining-=step
  }
  if(back.duration-back.time<1e-6){
-  overload.clear();game=null;timer.resumeAfterGame(!brake&&timer.elapsed>orbit.start&&timer.elapsed<returnAt);sample=null
+  overload.clear();game=null;timer.resumeAfterGame(!brake&&timer.elapsed>orbit.start&&timer.elapsed<returnAt);gesture.sample=null
  }
 }
 function advance(now){

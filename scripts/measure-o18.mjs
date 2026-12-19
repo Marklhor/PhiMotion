@@ -8,6 +8,8 @@ const read = (file) =>
     "\n",
   );
 const { groups } = JSON.parse(read("docs/o18.json"));
+const inputs = JSON.parse(read("docs/o18.9.json"));
+groups.push({ id: "interactions", shipped: false, files: inputs.map(n => n.path) });
 function measure(files) {
   const sources = files.map((file) => Buffer.from(read(file)));
   return [

@@ -1,0 +1,15 @@
+[
+  {
+    "key": "interaction",
+    "path": "examples/contact-charge/interaction.js",
+    "imports": [
+      "math",
+      "projection"
+    ]
+  },
+  {
+    "key": "pointer",
+    "path": "examples/contact-charge/pointer.js",
+    "imports": []
+  }
+]

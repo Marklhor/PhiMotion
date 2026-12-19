@@ -1,0 +1,24 @@
+@startuml
+title FP16 / FC41 · Perte et récupération
+participant "Navigateur" as B
+participant "PhiMotion" as P
+participant "Canvas 2D" as C
+participant "DOM" as D
+B -> P : contextlost
+P -> P : Suspendre la boucle, libérer la prise
+P -> P : parkVisible(), clearSurfaces()
+P -> D : pm-lost, canvas.hidden = true
+B -> P : contextrestored
+alt instance active et reprise autorisée
+  P -> P : quality.clear(), measure()
+  P -> C : render()
+  alt peinture réussie
+    P -> D : pm-active, canvas.hidden = false
+    P -> P : wake()
+  else exception de dessin
+    P -> P : fallback(true)
+  end
+else seconde perte en moins de 30 s
+  P -> D : Conserver les SVG
+end
+@enduml

@@ -1,0 +1,44 @@
+name: PhiMotion quality
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Engine and package (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 26]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Test engine and documentation
+        run: node --test
+      - name: Verify the offline distribution
+        run: |
+          npm pack --offline --ignore-scripts --json --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pack.json"
+          node scripts/verify-package.mjs "$RUNNER_TEMP"
+      - name: Check archive boundaries and reproduce all release files offline
+        run: |
+          python3 -B scripts/test_distribution.py
+          python3 -B scripts/distribution.py build "$RUNNER_TEMP/phimotion-dist"
+          python3 -B scripts/distribution.py verify "$RUNNER_TEMP/phimotion-dist"

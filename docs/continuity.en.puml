@@ -1,0 +1,13 @@
+@startuml
+title FP18 · FC42 · Grip and pause
+[*] --> Playing
+Playing --> Holding : capture / lock slots
+Holding : do / animate grip and free returns
+Holding --> Playing : restitution complete
+Holding --> Paused : pause / retain grip
+Playing --> Paused : pause
+Paused : do / animate local gestures only
+Paused --> Paused : release / restore cells
+Paused --> Holding : play [holding]
+Paused --> Playing : play [no grip]
+@enduml

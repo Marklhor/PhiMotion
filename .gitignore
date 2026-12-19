@@ -1,0 +1,19 @@
+# Local dependencies and generated output
+node_modules/
+coverage/
+dist/
+*.tgz
+*.zip
+*.log
+test-results/
+playwright-report/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+*.key
+*.pem
+.DS_Store
+Thumbs.db

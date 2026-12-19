@@ -1,0 +1,18 @@
+@startuml
+title FP19 · FC43 · Distribution
+actor Développeur
+participant Git
+participant Fabrication
+participant Vérification
+Développeur -> Fabrication : choisir HEAD et un dossier neuf
+Fabrication -> Git : lire le commit et les objets
+Git --> Fabrication : contenus versionnés
+Fabrication -> Vérification : inventaire, chemins et octets
+alt divergence
+  Vérification --> Développeur : erreur et arrêt
+else conforme
+  Fabrication --> Développeur : trois archives, manifeste et empreintes
+  Développeur -> Vérification : reconstruire et comparer
+  Vérification --> Développeur : résultat local
+end
+@enduml

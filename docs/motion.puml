@@ -1,0 +1,117 @@
+@startuml
+title UC-018 — Retour sur A / Re-enter A
+actor Visitor
+participant "Pointer adapter" as Adapter
+participant Motion
+participant "Canvas renderer" as Canvas
+Visitor -> Adapter : move(A)
+Adapter -> Motion : enter(A)
+Motion -> Motion : coast(B) then return each fragment within settleMs
+Motion -> Motion : active = A
+Motion -> Motion : resume(A, dragRate / durationMs)
+Adapter -> Motion : tick(deltaMs)
+Adapter -> Canvas : render(scene)
+alt cancellation
+Adapter -> Motion : enter(-1)
+end
+@enduml
+
+@startuml
+title Playback intent / Intention de lecture
+[*] --> Playing
+Playing --> Paused : pause
+Paused --> Playing : play
+Playing --> Stopped : stop
+Paused --> Stopped : stop
+Stopped --> Playing : play
+Playing --> Reverse : hold
+Paused --> Reverse : hold
+Reverse --> Stopped : stop
+Reverse --> Paused : release [latestIntent = paused]
+Reverse --> Playing : release [latestIntent = playing]
+@enduml
+@startuml
+title Alpha.2 — Interruption / Interruption
+actor Visitor
+participant "Input adapter" as Input
+participant "Scene controller" as Scene
+participant "Texture pool" as Pool
+participant Renderer
+Visitor -> Input : hold or disable
+Input -> Scene : resolve intent
+alt disable
+  Scene -> Scene : release gesture, preserve frozen neighbours
+else hold
+  Scene -> Scene : target visible endpoint
+  loop until release or 3 s
+    Scene -> Renderer : draw current slots
+  end
+  alt complete and incoming visible
+    Scene -> Pool : commit once
+  else complete and outgoing visible
+    Scene -> Pool : discard pending draw
+  else early release
+    Scene -> Scene : retain progress
+  end
+end
+Scene -> Renderer : honour latest playback intent
+@enduml
+
+@startuml
+title FP12 — Transport / Carry
+actor Visitor
+participant "Scene" as Scene
+participant "Cloud" as Cloud
+participant "Renderer" as View
+Visitor -> Scene : grab
+Scene -> Cloud : begin, lock members and source icons
+loop while held
+ Scene -> Scene : advance local returns
+ Scene -> View : draw frozen background and active fragments
+ View -> Cloud : fitted slots, visible tiles, member centres
+ alt contact enabled for current mode
+   Scene -> Cloud : contacts()
+   Cloud --> Scene : swept contacts
+   Scene -> Scene : adopt, sustain or brake each target
+ else ordinary pause
+   Scene -> Scene : preserve neighbours
+ end
+end
+Visitor -> Scene : release
+Scene -> Cloud : throw
+Scene -> Scene : brake remaining targets and honour playback intent
+@enduml
+
+@startuml
+title FP13 — Une cellule / One cell
+[*] --> Available
+Available --> Held : capture / reserve bit
+Held --> Held : source hit / scatter available cells only
+Held --> Returning : release / retain bit
+Returning --> Held : re-grab / cancel old return
+Returning --> Available : arrival / clear bit
+Held --> Available : stop
+Returning --> Available : stop
+note right of Returning
+  Follow current slot or suspended pose.
+  Suppress full image while mask is nonzero.
+end note
+@enduml
+
+@startuml
+title FP14 / FP15 — Restitution et interception / Return and interception
+[*] --> Held
+Held --> Flight : release
+state Flight {
+ [*] --> Launch
+ Launch --> Cruise : releaseMs
+ Cruise --> Approach : remaining <= landingMs
+ Approach --> [*] : arrival
+}
+Flight --> Held : mouse or free touch [hit]
+Flight --> Reserved : touch [pan-y and hit]
+Reserved --> Held : horizontal drag or hold
+Reserved --> Flight[H] : scroll, cancel or lift / resume elapsed
+Flight --> Available : completed / clear mask bit
+Available --> [*]
+@enduml

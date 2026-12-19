@@ -1,0 +1,84 @@
+@startuml
+title PhiMotion – Gestes et pause / Gestures and pause
+hide empty description
+state "Session" as Session {
+  [*] --> Playing
+  Playing --> Paused : pause / freeze base
+  Paused --> Playing : play / keep current pose and resume untouched neighbours
+  Playing --> Stopped : reset
+  Paused --> Stopped : reset
+  Stopped --> Playing : play
+  --
+  [*] --> Ready
+  Ready --> Contact : primaryDown / remember target and pose
+  Contact --> Pending : up [short]
+  Pending --> Ready : secondTap [same target, close] / toggle playback
+  Pending --> Ready : after (250 ms) / commit local action
+  Pending --> Sweep : leave target / commit once, replay crossed segment
+  Pending --> Contact : down [other target] / commit first, remember next
+  Contact --> Sweep : move [row, drag confirmed]
+  Contact --> Grab : drag [direct fragment hit or mouse in cloud]
+  Contact --> Grab : after (500 ms) [touch, cloud]
+  Contact --> Rewind : after (500 ms) [icon]
+  Rewind --> Ready : up / honour latest playback intent
+  Grab : local orbit and individual rotation while held
+  Grab --> Orbit : move [accumulated signed turn > 2.1 rad in magnitude]
+  Orbit --> Grab : move [sharp reversal or turn below threshold]
+  Grab --> Ready : up / throw, settle
+  Orbit --> Ready : up / throw, settle
+  Sweep --> Ready : up / finish contact
+  Sweep --> Grab : mouseDrag [explicit cloud capture]
+  --
+  [*] --> Stable
+  Stable --> Adaptive : sustained load
+  Adaptive --> Stable : recovered
+}
+Session : cancel / clear transient gesture state and release capture
+note bottom of Session
+  Conceptual UML 2 model. Playback, gesture and quality are orthogonal.
+  Cancel or capture loss clears the gesture without committing a tap.
+  FP11: local burst, growing gaps along the path and ordered arrivals.
+  FP11: sustained hover or drag at full progress forms a rotating ring.
+  A stationary press on an icon still starts reverse after holdMs.
+  F39: transfer the selected pose, keep the neighbours on their paths.
+  F40: a command during reverse supersedes the initial intent.
+  F41: completed assembly ends the reward, cooldown runs separately.
+  F42: Contact and Pending allow playback to continue.
+  F43: after release, settle local offsets even during classic pause.
+  F44: assign the lowest free orbital rank within the grip.
+  F45: keep the current layout on interaction disable.
+  F36: resume autoplay 377 ms after settlement only while playing.
+  F16: In ordinary pause, completed icons remain visible, neighbours stay frozen.
+  F17: In paused free play, a sweep or grab release settles the frozen cloud.
+  Playback remains paused after settlement.
+  Capture owns the gesture until release. Passing through a slot cannot trigger a sweep.
+  Native scrolling and zoom take precedence outside free play.
+end note
+@enduml
+
+@startuml
+title UC-018 – Traverser D, C, B puis revenir sur A / Re-enter A
+actor Visitor
+participant "Pointer adapter" as Input
+participant "Gesture owner" as Gesture
+participant "Icon motion" as Motion
+participant Renderer
+Visitor -> Input : move(D to A)
+Input -> Gesture : ordered segment, primary pointer
+alt capture active
+  Gesture -> Motion : transport captured fragments only
+else ordinary sweep or hover
+  Gesture -> Gesture : resolve pending tap after leaving its slot
+  Gesture -> Gesture : collect every crossing in travel order
+  loop C, B, A
+    Gesture -> Motion : finish previous direct contact
+    Motion -> Motion : brake up to 550 ms, return each fragment over 750 to 5000 ms without a second impulse
+    Gesture -> Motion : enter next at current visible pose
+  end
+  note right of Motion
+    A is the only directly driven target.
+    Other icons may coast, return or play autonomous actions.
+  end note
+end
+Motion -> Renderer : draw once from resolved poses
+@enduml

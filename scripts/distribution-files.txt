@@ -86,3 +86,7 @@ docs/o18.json
 scripts/measure-o18.mjs
 tests/o18.test.js
 tests/scene-state.test.js
+examples/contact-charge/interaction.js
+examples/contact-charge/pointer.js
+docs/o18.9.json
+tests/interaction.test.js

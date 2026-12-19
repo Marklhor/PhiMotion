@@ -1,0 +1,22 @@
+@startuml
+title FP16 / FC41 · Renderer availability
+state "Initial SVGs" as Init
+state "Canvas available" as Ready
+state "SVGs awaiting restoration" as Wait
+state "SVGs for instance lifetime" as Static
+[*] --> Init
+Init --> Ready : first successful paint
+Init --> [*] : mount failure / cleanup
+Init --> Wait : lost context
+Ready --> Wait : isolated loss
+Wait --> Ready : restore and successful paint
+Wait --> Static : recovery draw failure
+Ready --> Static : exception or another loss within 30 s
+Ready --> [*] : destroy()
+Wait --> [*] : destroy()
+Static --> [*] : destroy()
+note right of Ready
+  Playback independent of rendering
+  playing / paused / stopped
+end note
+@enduml

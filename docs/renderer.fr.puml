@@ -1,0 +1,22 @@
+@startuml
+title FP16 / FC41 · Disponibilité du rendu
+state "SVG au montage" as Init
+state "Canvas disponible" as Ready
+state "SVG en attente" as Wait
+state "SVG pour cette instance" as Static
+[*] --> Init
+Init --> Ready : première peinture réussie
+Init --> [*] : échec du montage / nettoyage
+Init --> Wait : contexte perdu
+Ready --> Wait : perte isolée
+Wait --> Ready : restauration et peinture réussie
+Wait --> Static : échec du dessin de reprise
+Ready --> Static : exception ou nouvelle perte en moins de 30 s
+Ready --> [*] : destroy()
+Wait --> [*] : destroy()
+Static --> [*] : destroy()
+note right of Ready
+  Lecture indépendante du rendu
+  playing / paused / stopped
+end note
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+title FP16 / FC41 · Loss and recovery
+participant "Browser" as B
+participant "PhiMotion" as P
+participant "Canvas 2D" as C
+participant "DOM" as D
+B -> P : contextlost
+P -> P : Park loop, release grip
+P -> P : parkVisible(), clearSurfaces()
+P -> D : pm-lost, canvas.hidden = true
+B -> P : contextrestored
+alt live instance and recovery allowed
+  P -> P : quality.clear(), measure()
+  P -> C : render()
+  alt successful paint
+    P -> D : pm-active, canvas.hidden = false
+    P -> P : wake()
+  else drawing exception
+    P -> P : fallback(true)
+  end
+else second loss within 30 s
+  P -> D : Keep SVGs visible
+end
+@enduml

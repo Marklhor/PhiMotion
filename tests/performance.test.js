@@ -136,3 +136,31 @@ test("W27 two autonomous scenes do not share interaction or resolution state", (
   a.setInteraction(false);
   assert.equal(a.commitResolution("transition"), true);
 });
+
+test("W28 count unequal panel and texture pixels, rounding each independently", () => {
+  const q = create({
+    budget: { maxTextureBytes: 4 * (800 * 500 + 200 * 150) },
+  });
+  const a = q.measurePair(800, 500, 200, 150, 2);
+  assert.equal(a.width, 800);
+  assert.equal(a.height, 500);
+  assert.equal(a.textureWidth, 200);
+  assert.equal(a.textureHeight, 150);
+  assert.equal(a.estimatedBytes, 1720000);
+  for (const n of [0, NaN, -1, Infinity])
+    assert.throws(() => q.measurePair(800, 500, n, 150));
+  assert.deepEqual(q.getSnapshot(), a);
+  for (const dpr of [0.8, 1, 1.25, 2, 3]) {
+    const b = q.measurePair(150.25, 230.75, 1200.4, 250.5, dpr);
+    assert.equal(
+      b.estimatedBytes,
+      4 * (b.width * b.height + b.textureWidth * b.textureHeight),
+    );
+    assert.ok(b.estimatedBytes <= 1720000);
+    assert.equal(b.textureWidth, Math.ceil(1200.4 * b.effectivePixelRatio));
+  }
+  assert.equal(q.measure(400, 200, 2).textureWidth, undefined);
+  assert.throws(() =>
+    create({ budget: { maxTextureBytes: 4 } }).measurePair(1, 1, 1, 1),
+  );
+});

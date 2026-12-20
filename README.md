@@ -1,6 +1,6 @@
 # PhiMotion
 
-W27 in local development based on RC.1. See the optional module below.
+W28 in local development based on RC.1. See the optional module below.
 
 PhiMotion author — Marklhor
 
@@ -121,3 +121,9 @@ controller.dispose();
 The optional entry reuses the W17 policy. Direct source users can import `./src/performance.js`. The defaults shown above are upper bounds. Pass positive CSS dimensions, pixel density (default 1) and the integer number of identical surfaces (default 1) to measure. Pixel limits apply per surface, byte limits to combined raw RGBA storage. Each axis is capped at 4096 px. No Canvas is allocated. GPU overhead, temporary copies and differently sized textures are outside this model.
 
 Call sample once per active frame with elapsed milliseconds. Mark grips with setInteraction. The host chooses a safe transition ("transition" or "parked") to commit a step. Read the plan after measurement or a step. The resolution field is the cap, effectivePixelRatio is the planned ratio and estimatedBytes the theoretical cost. Reset measurements on pause or visibility changes. Profiles persist. Disposal is idempotent and subsequent calls to other methods throw. This module owns no frame loop, scene coordination or physics.
+
+## W28 · Two surfaces and a safe boundary
+
+Pass a fresh W27 controller to the reference contact scene via the renderController option of mountScene. The scene owns and disposes it. Without this option it retains the historical density of 2. The controller measures the canvas and texture using measurePair(width, height, textureWidth, textureHeight, dpr). The budget covers both rounded RGBA surfaces. The controller allocates no rendering buffers.
+
+getRendering() reports dimensions and theoretical cost. setPixelRatio(dpr) requests a density subject to controller caps. null restores screen density. A grip defers the request until release. CSS reflow preserves topology, maps relative positions and recalculates bounds and routes. A geometry change can alter subsequent collisions. No global coordination or experimental electrical pacing is included.

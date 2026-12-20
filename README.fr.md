@@ -1,6 +1,6 @@
 # PhiMotion
 
-W27 en développement local sur la base de la RC.1. Le module facultatif est documenté ci-dessous.
+W28 en développement local sur la base de la RC.1. Le module facultatif est documenté ci-dessous.
 
 Auteur de PhiMotion — Marklhor
 
@@ -121,3 +121,9 @@ controller.dispose();
 Le point d’entrée facultatif réutilise la politique W17. En import direct, utiliser `./src/performance.js`. Les plafonds par défaut ci-dessus peuvent être abaissés. Fournir à measure la taille CSS positive, la densité (1 par défaut) et le nombre entier de surfaces identiques (1 par défaut). Le plafond en pixels vaut par surface, la limite en octets couvre leur somme RGBA brute. Chaque axe est limité à 4096 px. Aucun Canvas n’est créé. Les coûts GPU, copies temporaires et textures de tailles différentes ne sont pas mesurés.
 
 Appeler sample une fois par image active avec le délai réel en millisecondes. Déclarer les prises par setInteraction. La scène choisit une transition sûre (« transition » ou « parked ») pour appliquer un palier. Relire le plan après measure ou un changement de palier. Le champ resolution désigne le plafond, effectivePixelRatio le rapport appliqué au plan et estimatedBytes le coût théorique. Réinitialiser les mesures lors des pauses et changements de visibilité. Le profil reste acquis. La destruction est idempotente et les autres appels après destruction échouent. Ni boucle, ni coordination entre scènes, ni règle physique dans ce module.
+
+## W28 · Deux surfaces et un instant sûr
+
+Dans la scène de contact de référence, transmettre un contrôleur W27 neuf à mountScene via renderController. La scène en prend possession et le détruit à son démontage. Sans cette option, elle conserve sa densité historique de 2. Le contrôleur mesure simultanément le Canvas et la texture avec measurePair(width, height, textureWidth, textureHeight, dpr). Le budget porte sur la somme des pixels RGBA arrondis. Aucun tampon réel n'est alloué par le contrôleur.
+
+getRendering() indique les dimensions et le coût théorique des deux surfaces. setPixelRatio(dpr) demande une densité dans les plafonds du contrôleur. null rétablit la densité de l'écran. Pendant une prise, la demande attend le lâcher. Le redimensionnement CSS conserve la topologie, recale les positions relatives et recalcule les limites et itinéraires. Une nouvelle taille peut changer les collisions futures. Aucune coordination globale ou modification de la physique électrique expérimentale.

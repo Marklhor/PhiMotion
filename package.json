@@ -8,7 +8,10 @@
   },
   "type": "module",
   "license": "MPL-2.0",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./performance": "./src/performance.js"
+  },
   "files": [
     "src",
     "LICENSE"

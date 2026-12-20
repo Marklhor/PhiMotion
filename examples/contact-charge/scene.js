@@ -817,7 +817,7 @@ function solve(step){
  for(const a of list){
   const dt=step*a.clock;
   a.oldX=a.x;a.oldY=a.y;
-  integrateMotion(a,dt,game.age,Math.min(tw,th),settings,hold,w,h);
+  integrateMotion(a,dt,game.age,Math.min(tw,th),settings,hold,w,h,electric);
   game.contacts.prepareBody(a);edge=game.bounds.walls(a)||edge;
   if(a.lift>.03)list[active++]=a
  }

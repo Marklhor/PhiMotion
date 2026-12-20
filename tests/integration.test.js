@@ -81,3 +81,20 @@ test("speed caps, edge clamping and angular damping survive a partial step", () 
   advance(a, { body: a, grip: [0, 0, 0], X: 999, Y: 80 });
   assert.equal(a.vx, 2);
 });
+
+import { createPlaySettings } from "../examples/contact-charge/settings.js";
+
+test("electric drift accelerates calm cubes only", () => {
+  const run = (vx, electric, boost = 2.4, hold = null, step = dt) => {
+    const b = { ...body(), vx };
+    integrateMotion(b, step, 0, 20, createPlaySettings({ calmBoost: boost }), hold, 300, 200, electric);
+    return b;
+  };
+  assert.throws(() => createPlaySettings({ calmSpeed: 0 }), RangeError);
+  assert.throws(() => createPlaySettings({ calmBoost: Infinity }), RangeError);
+  assert.ok(run(0, true).vx > 2 * run(0, false).vx);
+  assert.deepEqual(run(0, true, 1), run(0, false));
+  assert.deepEqual(run(60, true), run(60, false));
+  assert.deepEqual(run(0, true, 2.4, {}), run(0, false));
+  assert.deepEqual(run(0, true, 2.4, null, 0), run(0, false, 1, null, 0));
+});

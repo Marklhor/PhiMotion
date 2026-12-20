@@ -50,6 +50,8 @@ for (const table of [ranges, chargeRanges]) {
 }
 const playLimits = {
   minOpacity: [0, 1, 0.32],
+  calmBoost: [1, 4, 2.4],
+  calmSpeed: [0.1, 4, 1.6],
   drag: [0, 100, 1.35],
   recall: [0, 100, 0.055],
   restoreFloor: [0.01, 1, 0.4],

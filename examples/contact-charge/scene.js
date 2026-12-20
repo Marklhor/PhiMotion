@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createContactResponse } from "./contact-response.js";
 import { advancePlay, advanceReturn } from "./stepping.js";
 import { gripOffset, integrateMotion } from "./integration.js";
 import { faces, interact, releaseGrip } from "./interaction.js";
@@ -26,6 +27,7 @@ export function mountScene(root, {autoplay=true, dark, speedPercent, electric=tr
  let count=0;
  const enabled=()=>!timer.disposed&&visible&&!document.hidden&&!timer.paused&&!reduce.matches;
 function supportCharge(){
+ function strike(event,gain,power){return cascade.strike(event,gain,power,Math.min(tw,th),hold?.body)}
  let cfg,state,cascade,energy;
  function clear(){state=null;cascade?.clear();energy?.clear()}
  function configure(options){
@@ -228,7 +230,7 @@ function supportCharge(){
    state=null
   },
   residual(body){return energy?.read(body)??0},
-  contact(event,gain,power){if(!game.release)return energy?.contact(event,gain,power,()=>cascade.strike(event,gain,power,Math.min(tw,th),hold?.body))},
+  contact(event,gain,power){if(!game.release)return energy?.contact(event,gain,power,strike)},
   decay(ms,apart){energy?.advance(ms,apart)},
   advance(ms){if(!game)clear();else if(game.release)cascade?.clear();else cascade?.advance(ms*timer.rate,game.bodies,Math.min(tw,th),hold?.body)},get level(){return state?.q??0}}
 }
@@ -356,15 +358,14 @@ function shower(c,x,y,u,t,mode,power){
 // Only the three strongest new contacts in each frame are candidates.
 let now=0,queue=[],active=[],locks=new Map(),session;
 function clear(){now=0;queue=[];active=[];locks.clear()}
+const respond=createContactResponse(e=>overload.contact(e,e.gain,e.power),enqueue);
 function impact(a,b,x,y,nx,ny,speed,kind='pair'){
  if(!cfg.enabled||!timer.rate)return;
  if(session!==game){clear();session=game}
- const power=clamp(speed/(9*Math.min(tw,th)));
-
- const response=materials.response(a,b,kind,nx,ny);
- if(!response.gain)return;
- if(overload.contact({a,b,nx,ny,kind},response.gain,power))return;
- if(power<.095)return;
+ respond(a,b,x,y,nx,ny,speed,kind,Math.min(tw,th),materials)
+}
+function enqueue(response){
+ const {a,b,x,y,nx,ny,power,kind}=response;
  const key=a.id*128+(b?b.id:kind==='button'?120:nx<0?121:nx>0?122:ny<0?123:124);
  const old=locks.get(key);
  if(old)return;

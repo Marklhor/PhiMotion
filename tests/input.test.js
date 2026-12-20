@@ -1733,3 +1733,73 @@ test("L6 ordered cycles retain every slot and land in sequence despite reserve",
   assert.deepEqual(engine.getDisplayOrder(), original);
   engine.destroy();
 });
+
+function highDensity(settings = {}) {
+  let display;
+  const f = fixture(true, settings, 0, 8, {
+    prepare() {
+      globalThis.devicePixelRatio = 2;
+    },
+    append(canvas) {
+      display = canvas;
+    },
+  });
+  return { ...f, display };
+}
+test("W17 HD buffer stays fixed through ordinary load, blast and return", () => {
+  const { engine, advance, display } = highDensity();
+  advance(6);
+  assert.equal(display.width, 960);
+  advance(300, 30);
+  assert.equal(display.width, 960);
+  assert.equal(engine.getPerformance().quality, "balanced");
+  engine.destroy();
+});
+test("W17 HD emergency waits until the automatic swap and never resizes a grip", () => {
+  const { engine, advance, display, send } = highDensity();
+  advance(6);
+  advance(99, 50);
+  assert.equal(display.width, 960);
+  advance(6, 50);
+  assert.equal(display.width, 840);
+  send("pointerdown", 28);
+  advance(120, 50);
+  assert.equal(display.width, 840);
+  engine.destroy();
+});
+test("W17 quality alone cannot change automatic icon selection", () => {
+  function order(adaptiveQuality) {
+    const { engine, advance } = highDensity({
+      performance: { adaptiveQuality },
+    });
+    advance(300, 30);
+    const order = engine.getDisplayOrder();
+    engine.destroy();
+    return order;
+  }
+  assert.deepEqual(order(true), order(false));
+});
+
+test("W17 pausing cancels the pending resolution change before the swap", () => {
+  const { engine, advance, display } = highDensity();
+  advance(6);
+  advance(99, 50);
+  engine.pause();
+  advance(10, 50);
+  engine.play();
+  advance(7, 50);
+  assert.equal(display.width, 960);
+  engine.destroy();
+});
+test("W17 a parked overload may reduce resolution once and preserve the stored order", () => {
+  const { engine, advance, display } = highDensity();
+  advance(6);
+  const initial = engine.getDisplayOrder();
+  advance(30, 100);
+  assert.ok(engine.getPerformance().autoplaySuspended);
+  assert.equal(display.width, 840);
+  advance(35, 100);
+  assert.equal(display.width, 840);
+  assert.deepEqual(engine.getDisplayOrder(), initial);
+  engine.destroy();
+});

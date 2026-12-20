@@ -68,7 +68,7 @@ Visible tiles near contact lead. Travel phase controls the same curve both ways.
 | `spinScale` | 1 | 0–2 |
 | `rewardStrength` | 1 | 0–1 |
 
-Durations use ms, radii use CSS pixels, fragment counts are integers and other settings are dimensionless. Coasting is also capped at one third of returnMs. There are 50 top-level settings including performance with 11 keys. Explicit minReturnMs above returnMs is rejected. An omitted minimum is capped at returnMs. Effective fragmentStaggerMs is limited to 14% of durationMs.
+Durations use ms, radii use CSS pixels, fragment counts are integers and other settings are dimensionless. Coasting is also capped at one third of returnMs. There are 50 top-level settings including performance with 14 keys. Explicit minReturnMs above returnMs is rejected. An omitted minimum is capped at returnMs. Effective fragmentStaggerMs is limited to 14% of durationMs.
 
 ## Acceptance for batches B, C and D
 
@@ -167,3 +167,7 @@ PN enables fragmentReturn. CSS pixel radii extend the visible piece radius. Rele
 | INV-R10 | Per-instance state |
 
 fragmentPalette accepts null by default or four #RRGGBB colors in two light/dark pairs. Dominant hues alternate by slot. Fragments recover the source texture on landing.
+
+## W17 · Stable resolution
+
+W17 separates drawing detail from resolution. Performance settings belong to each instance. Setting adaptiveResolution to false keeps the initial cap while allowing detail adaptation. Physical layout changes still resize the surface. By default, resolution can fall after 2,000 ms below 25 fps and recover after 8,000 regular ms at 55 fps or more, one step at an automatic transition or emergency park. A sampling window over one second interrupts the streak. getPerformance().resolution reports the quality cap. Display density and pixel budget also constrain actual size. Detail does not affect icon selection.

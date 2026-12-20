@@ -130,7 +130,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       const j = Math.floor(random(config.seed + cycle * count + i) * (i + 1));
       [selected[i], selected[j]] = [selected[j], selected[i]];
     }
-    const batch = selected.slice(0, stable < 2000 ? 2 : quality.profile.batch);
+    const batch = selected.slice(0, stable < 2000 ? 2 : 4);
     batch.forEach(
       (id, i) => (next[id] = scene.order[batch[(i + 1) % batch.length]]),
     );
@@ -294,6 +294,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     shuffle();
   }
   reset();
+  let pixelCeiling = 2;
   function measure(redraw = true) {
     if (lost || abort.signal.aborted) return;
     const area = root.getBoundingClientRect(),
@@ -303,13 +304,13 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
         Math.min(92, Math.max(38, width * 0.115)),
       height = area.height + rise + 10;
     if (!width || !area.height) return;
-    const ratio = Math.min(
-      quality.profile.ratio,
+    pixelCeiling = Math.min(
       devicePixelRatio,
       4096 / width,
       4096 / height,
       Math.sqrt(2400000 / (width * height)),
     );
+    const ratio = Math.min(quality.resolution.ratio, pixelCeiling);
     const pixelsX = Math.ceil(width * ratio),
       pixelsY = Math.ceil(height * ratio);
     if (canvas.width !== pixelsX) canvas.width = pixelsX;
@@ -419,6 +420,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     cancel();
     settle = 0;
     reset();
+    quality.clear();
     set("stopped");
     draw();
   }
@@ -432,6 +434,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   }
   function pause() {
     if (state === "paused") return;
+    quality.clear();
     clearTap();
     manualPlay = false;
     settle = 0;
@@ -476,10 +479,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     )
       quality.sample(ms);
     const changed = scene.detail !== quality.level;
-    if (changed) {
-      scene.detail = quality.level;
-      measure(false);
-    }
+    scene.detail = quality.level;
     const blocked = quality.autoplaySuspended;
     if (blocked !== wasSuspended) emit();
     // A user gesture always takes precedence. Only the unattended loop may
@@ -494,6 +494,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     ) {
       if (!wasSuspended || scene.phase || changed) {
         parkVisible();
+        if (!wasSuspended && quality.commitResolution(pixelCeiling)) measure(false);
         draw();
       }
       wake();
@@ -545,6 +546,8 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
           acceptIncoming();
           scene.order = scene.next;
           cycle++;
+          if (!gesture && !cloud.grip && !cloud.owned.size &&
+              quality.commitResolution(pixelCeiling)) measure(false);
           shuffle();
         }
       } else {

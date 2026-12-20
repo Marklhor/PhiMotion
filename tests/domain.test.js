@@ -341,3 +341,78 @@ test("H4 nested thresholds override aliases with one consistent effective pair",
     6,
   );
 });
+
+test("W17 normal load changes detail only and transient dips never resize", () => {
+  const q = new AdaptiveQualityController(options());
+  runFrames(q, 34, 10);
+  assert.equal(q.profile.name, "balanced");
+  assert.equal(q.commitResolution(), false);
+  runFrames(q, 20, 1.5);
+  runFrames(q, 60, 1);
+  assert.equal(q.commitResolution(), false);
+  q.sample(3000);
+  assert.equal(q.commitResolution(), false);
+  assert.equal(q.snapshot().resolution, "ultra");
+});
+
+test("W17 requires fresh sustained evidence for every step and cancels stale load", () => {
+  const q = new AdaptiveQualityController(options());
+  runFrames(q, 20, 2);
+  assert.equal(q.commitResolution(), true);
+  assert.equal(q.snapshot().resolution, "high");
+  assert.equal(q.commitResolution(), false);
+  runFrames(q, 20, 2);
+  assert.equal(q.commitResolution(), true);
+  assert.equal(q.snapshot().resolution, "balanced");
+  runFrames(q, 60, 7.5);
+  assert.equal(q.commitResolution(), false);
+  runFrames(q, 60, 0.5);
+  assert.equal(q.commitResolution(), true);
+  assert.equal(q.snapshot().resolution, "high");
+  runFrames(q, 60, 4);
+  runFrames(q, 34, 1);
+  runFrames(q, 60, 4);
+  assert.equal(q.commitResolution(), false);
+  runFrames(q, 60, 4);
+  assert.equal(q.commitResolution(), true);
+  assert.equal(q.snapshot().resolution, "ultra");
+});
+
+test("W17 pressure is scene-local, configurable and cleared by suspension", () => {
+  const make = (performance) =>
+    new AdaptiveQualityController(options({ performance }));
+  const q = make({ resolutionDownMs: 3000 });
+  const fixed = make({ adaptiveResolution: false });
+  runFrames(q, 20, 2.5);
+  assert.equal(q.commitResolution(), false);
+  q.clear();
+  runFrames(q, 20, 1);
+  assert.equal(q.commitResolution(), false);
+  runFrames(q, 20, 2);
+  assert.equal(q.commitResolution(), true);
+  runFrames(fixed, 20, 12);
+  assert.equal(fixed.commitResolution(), false);
+  assert.equal(fixed.snapshot().resolution, "ultra");
+  assert.equal(fixed.profile.name, "minimal");
+  for (const bad of [
+    { resolutionDownMs: 0 },
+    { resolutionUpMs: Infinity },
+    { adaptiveResolution: 1 },
+  ])
+    assert.throws(() => make(bad));
+});
+
+test("W17 skips inaccessible pixel caps and never counts a frozen tab as slow windows", () => {
+  const q = new AdaptiveQualityController(options());
+  runFrames(q, 20, 1.5);
+  q.sample(3000);
+  assert.equal(q.commitResolution(1), false);
+  runFrames(q, 20, 2);
+  assert.equal(q.commitResolution(1), true);
+  assert.equal(q.resolution.ratio, 0.75);
+  runFrames(q, 60, 8);
+  assert.equal(q.commitResolution(1), true);
+  assert.equal(q.resolution.ratio, 2);
+  runFrames(q, 20, 2);
+  assert.equal(q.commitResolution(0.6), false);
+});

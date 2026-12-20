@@ -68,7 +68,7 @@ Les cubes visibles proches du contact partent en premier. La phase de vol déter
 | `spinScale` | 1 | 0–2 |
 | `rewardStrength` | 1 | 0–1 |
 
-Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 50 entrées dont performance avec 11 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
+Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 50 entrées dont performance avec 14 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
 
 ## Recette des lots B, C et D
 
@@ -167,3 +167,7 @@ Le site PN active fragmentReturn. Les rayons en pixels CSS s’ajoutent au rayon
 | INV-R10 | État isolé par instance |
 
 fragmentPalette accepte null par défaut ou quatre couleurs #RRGGBB en deux paires clair/foncé. Les fragments alternent de dominante selon la case et retrouvent la texture source au retour.
+
+## W17 · Résolution stable
+
+W17 dissocie le détail de la résolution. Les paramètres de performance appartiennent à chaque instance. adaptiveResolution à false garde le plafond initial tout en permettant le LOD graphique. Les redimensionnements réels de la zone restent actifs. En mode adaptatif, la résolution peut baisser après 2 000 ms sous 25 i/s et remonter après 8 000 ms régulières à au moins 55 i/s, par palier à la transition automatique ou à la mise au repos de secours. Une fenêtre de mesure de plus d’une seconde interrompt la série. getPerformance().resolution indique le plafond de qualité, la taille effective dépend aussi de l’écran et du budget en pixels. Le choix des icônes est indépendant du détail.

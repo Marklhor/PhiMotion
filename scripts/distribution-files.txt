@@ -99,3 +99,6 @@ examples/contact-charge/impulses.js
 tests/impulses.test.js
 examples/contact-charge/contact-response.js
 tests/contact-response.test.js
+examples/contact-charge/compression.js
+examples/contact-charge/overload.js
+tests/compression.test.js

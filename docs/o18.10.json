@@ -21,5 +21,15 @@
     "key": "contactResponse",
     "path": "examples/contact-charge/contact-response.js",
     "imports": ["math"]
+  },
+  {
+    "key": "compression",
+    "path": "examples/contact-charge/compression.js",
+    "imports": ["math", "integration", "contacts"]
+  },
+  {
+    "key": "overload",
+    "path": "examples/contact-charge/overload.js",
+    "imports": []
   }
 ]

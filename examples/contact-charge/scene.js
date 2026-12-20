@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createContactResponse } from "./contact-response.js";
 import { advancePlay, advanceReturn } from "./stepping.js";
-import { gripOffset, integrateMotion } from "./integration.js";
+import { compression } from "./compression.js";
+import { advanceCharge, projectBlast } from "./overload.js";
+import { integrateMotion } from "./integration.js";
 import { faces, interact, releaseGrip } from "./interaction.js";
 import { bindPointer } from "./pointer.js";
 import { createBoundaries, obstacle } from "./boundaries.js";
@@ -37,72 +39,18 @@ function supportCharge(){
   cascade=cfg?createCascade(cfg,energy,materials.metal):null
  }
  const X=a=>a.cx+a.x,Y=a=>a.cy+a.y;
- function touch(a,b,gap){
-  const x=X(a)-X(b),y=Y(a)-Y(b);
-  if(Math.abs(x)>a.hx+b.hx+gap||Math.abs(y)>a.hy+b.hy+gap)return false;
-  for(const z of [a.edges,b.edges])for(let i=2;i<12;i+=4){
-   const u=z[i],v=z[i+1];
-   if(Math.abs(x*u+y*v)>radius(a.edges,u,v)+radius(b.edges,u,v)+gap)return false
-  }
-  return true
- }
  function step(list,dt){
   if(!cfg||!hold){state=null;return}
-  const a=hold.body,u=Math.min(tw,th),gap=u*.09;
-  const {value,metal}=materials;
-  if(!list.includes(a)||!metal(a)){state=null;return}
+  const u=Math.min(tw,th);
+  const loadResult=compression(list,hold,u,w,h,game,materials,cfg);
+  if(!loadResult){state=null;return}
   if(state?.hold!==hold)state={hold,q:0,links:[]};
-  const dx=X(a)+gripOffset(a,hold,0)-hold.X,dy=Y(a)+gripOffset(a,hold,1)-hold.Y;
-  const lose=()=>{
-   if(state.links.length&&cfg.residualMs&&cfg.releasePercent){
-    energy.release(a,state.q);state.q=0
-   }
-   state.q=Math.max(0,state.q-dt*1000/cfg.decayMs);state.links=[]};
-  if(Math.hypot(dx,dy)<u*.015)return lose();
-  const members=[a],links=[],supports=new Set();
-  let gain=metal(a),sx=0,sy=0;
-  for(const o of members){
-   const x=X(o),y=Y(o);
-   function support(key,nx,ny,px,py){
-    const pressure=dx*nx+dy*ny;
-    if(!value(key)||pressure<u*.015)return;
-    links.push({o,px,py});
-    if(!supports.has(key)){
-     supports.add(key);sx+=nx*pressure;sy+=ny*pressure;gain=Math.min(gain,value(key))
-    }
-   }
-   if(x-o.hx<=gap)support('left',1,0,0,y);
-   if(w-x-o.hx<=gap)support('right',-1,0,w,y);
-   if(y-o.hy<=gap)support('top',0,1,x,0);
-   if(h-y-o.hy<=gap)support('bottom',0,-1,x,h);
-   const r=game.button,px=r.cx+Math.max(-r.rx,Math.min(r.rx,x-r.cx)),py=r.cy+Math.max(-r.ry,Math.min(r.ry,y-r.cy));
-   const m=Math.hypot(x-px,y-py),nx=(x-px)/(m||1),ny=(y-py)/(m||1);
-   if(m&&m<=r.clearance+radius(o.edges,nx,ny)+gap)support('button',nx,ny,px+nx*(r.corner+1),py+ny*(r.corner+1));
-   for(const b of list){
-    if(members.length>=12)break;
-    if(members.includes(b)||!metal(b)||Math.hypot(X(b)-X(a),Y(b)-Y(a))>4*u||!touch(o,b,gap))continue;
-    if((x-X(b))*dx+(y-Y(b))*dy<=0)continue;
-    if(o!==a&&Math.abs(o.layer-b.layer)>contact.depth&&game.dwell[Math.min(o.id,b.id)*game.bodies.length+Math.max(o.id,b.id)]<contact.grace)continue;
-    members.push(b);gain=Math.min(gain,metal(b));links.push({o,b})
-   }
-  }
-  const force=clamp(Math.hypot(sx,sy)/(u*cfg.pressurePercent/100));
-  if(!force)return lose();
-  const key=[...supports].sort().join('/');
-  if(state.key&&!state.key.split('/').some(k=>supports.has(k)))state.q=0;
-  if(!state.links.length)state.q=Math.max(state.q,energy.take(a));
-  state.key=key;state.links=links;
-  state.q+=dt*1000*force*(gain/100)/cfg.chargeMs;
-  if(state.q<1)return;
-  const angle0=Math.atan2(sy,sx);
-  cascade.start(a,members,angle0);
+  if(!advanceCharge(state,loadResult,dt,cfg,energy))return;
+  const {members,sx,sy}=loadResult;
+  cascade.start(hold.body,members,Math.atan2(sy,sx));
   for(const o of members)energy.take(o);
   releaseHold();
-  members.sort((p,q)=>sy*(X(p)-X(q))-sx*(Y(p)-Y(q)));
-  members.forEach((o,i)=>{
-   const angle=angle0+1.23*((i+.5)/members.length-.5),speed=u*10*cfg.blastPercent/100;
-   o.vx=Math.cos(angle)*speed;o.vy=Math.sin(angle)*speed;o.turn=(i%2?1:-1)*5
-  });
+  projectBlast(loadResult,u,cfg);
   state=null
  }
  function draw(){

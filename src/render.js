@@ -16,11 +16,24 @@ import {
   smooth,
   scatter,
 } from "./domain.js";
+function releaseSheet(sheet) {
+  if (sheet.close) sheet.close();
+  else sheet.width = 0;
+}
+
+// Both maps are scene-local and bounded by the fixed image pool.
+// Only internally allocated surfaces are released, never the source images.
+export function releaseSurfaces(scene) {
+  scene.sheets?.forEach(releaseSheet);
+  scene.profiles?.forEach(({ raster }) => { raster.width = 0; });
+  scene.profiles = scene.sheets = null;
+}
+
 // One surface per image and scene. Keep the 80px analysis unchanged, then
 // reuse its storage for all 25 crops only when the image actually breaks up.
 function profileFor(scene, img, draw = false) {
   if (!img?.ownerDocument) return null;
-  const profiles = (scene.profiles ??= new WeakMap());
+  const profiles = (scene.profiles ??= new Map());
   const src = img.currentSrc || img.src;
   let profile = profiles.get(img);
   if (!profile || profile.src !== src) {
@@ -37,7 +50,8 @@ function profileFor(scene, img, draw = false) {
     }
     profile = { ...colors, src, raster, ctx };
     profiles.set(img, profile);
-    scene.sheets?.get(img)?.close?.();
+    const previous = scene.sheets?.get(img);
+    if (previous) releaseSheet(previous);
     scene.sheets?.delete(img);
   }
   if (draw && profile.raster.width === 80) {
@@ -49,7 +63,7 @@ function profileFor(scene, img, draw = false) {
 // Cache one shaded pose per fragment for whole-row sweeps. The normal
 // single-icon renderer still projects every face independently.
 function sweepSheet(scene, img, profile) {
-  const sheets = (scene.sheets ??= new WeakMap());
+  const sheets = (scene.sheets ??= new Map());
   if (sheets.has(img)) return sheets.get(img);
   const surface =
     typeof OffscreenCanvas === "function"

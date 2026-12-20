@@ -10,6 +10,9 @@ export const MarklhorTheme = Object.freeze([
 ]);
 export const PerformanceDefaults = Object.freeze({
   adaptiveQuality: true,
+  adaptiveResolution: true,
+  resolutionDownMs: 2000,
+  resolutionUpMs: 8000,
   targetFps: 60,
   warningFps: 50,
   criticalFps: 25,

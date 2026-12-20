@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Cloud } from "../src/cloud.js";
-import { render } from "../src/render.js";
+import { render, releaseSurfaces } from "../src/render.js";
 import { options, dragProgress } from "../src/domain.js";
 
 for (const reverse of [0, 0.5, 1]) {
@@ -547,4 +547,24 @@ test("fragment colors are validated, isolated and retained at every detail level
     render(ctx, scene);
     assert.equal(paints.size, 0);
   }
+});
+
+test("W21 release surfaces only once and only for the owning scene", () => {
+  let closed = 0;
+  const image = { width: 64 };
+  const raster = { width: 160 };
+  const fallback = { width: 160 };
+  const sheet = { close() { closed++; } };
+  const neighbour = { sheets: new Map([[image, { width: 160 }]]) };
+  const scene = {
+    profiles: new Map([[image, { raster }]]),
+    sheets: new Map([[image, sheet], [{}, fallback]]),
+  };
+  releaseSurfaces(scene);
+  releaseSurfaces(scene);
+  assert.equal(closed, 1);
+  assert.equal(raster.width, 0);
+  assert.equal(fallback.width, 0);
+  assert.equal(image.width, 64);
+  assert.equal(neighbour.sheets.get(image).width, 160);
 });

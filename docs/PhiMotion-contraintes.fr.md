@@ -93,7 +93,7 @@ Les références Q ci-dessous complètent les risques fonctionnels F01 à F15 de
 
 ## Configuration relevée
 
-La configuration actuelle expose 50 entrées de premier niveau, dont performance qui contient 11 propriétés. Les valeurs sont figées et validées à la création. Le site remplace tolerancePx par 4 et autoplayDelayMs par 3 000 au premier démarrage. setInteractive et setFreePlay existent. Les méthodes génériques setOptions et setTheme des anciennes maquettes ne figurent pas dans l’API actuelle.
+La configuration actuelle expose 50 entrées de premier niveau, dont performance qui contient 14 propriétés. Les valeurs sont figées et validées à la création. Le site remplace tolerancePx par 4 et autoplayDelayMs par 3 000 au premier démarrage. setInteractive et setFreePlay existent. Les méthodes génériques setOptions et setTheme des anciennes maquettes ne figurent pas dans l’API actuelle.
 
 Mise à jour E · Les réglages publics comprennent la répulsion souris/doigt de 48/64 px, la capture de 21/13 fragments, la vitesse relative de glissé de 0,65, la poursuite plafonnée à 550 ms par défaut, le départ individuel de 1 400 ms et la récupération de 21 000 ms. Les limites de ressources doivent rester bornées. L’appui de réinitialisation de 650 ms appartient au site. La grille 5 × 5 est un invariant de Fibonacci Cubes.
 
@@ -123,6 +123,9 @@ Mise à jour E · Les réglages publics comprennent la répulsion souris/doigt d
 | `resumeFps` | 55 |
 | `theme` | #e98232 · #8dbcf4 · #b19be8 · #ffab65 · #afca91 · #e5e8ef · #1c2029 |
 | `performance.adaptiveQuality` | true |
+| `performance.adaptiveResolution` | true |
+| `performance.resolutionDownMs` | 2000 |
+| `performance.resolutionUpMs` | 8000 |
 | `performance.targetFps` | 60 |
 | `performance.warningFps` | 50 |
 | `performance.criticalFps` | 25 |

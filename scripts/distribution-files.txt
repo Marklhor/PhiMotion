@@ -90,3 +90,6 @@ examples/contact-charge/interaction.js
 examples/contact-charge/pointer.js
 docs/o18.9.json
 tests/interaction.test.js
+examples/contact-charge/integration.js
+docs/o18.10.json
+tests/integration.test.js

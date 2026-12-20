@@ -1,0 +1,9 @@
+[
+  {
+    "key": "integration",
+    "path": "examples/contact-charge/integration.js",
+    "imports": [
+      "math"
+    ]
+  }
+]

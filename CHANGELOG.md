@@ -1,5 +1,12 @@
 # Journal des modifications / Changelog
 
+## 0.1.0-rc.1 · Candidate locale / Local release candidate
+
+- W17, W21 et W26 regroupent la résolution adaptative, la libération des ressources et le cache de textures par instance. API publique inchangée par rapport à W26.
+- W17, W21 and W26 combine adaptive resolution, resource disposal and per-instance texture caching. Public API unchanged from W26.
+- La scène de contact de référence reste dans le projet complet. Le rythme expérimental est exclu.
+- The full project retains the baseline contact scene. Experimental pacing is excluded.
+
 ## 0.1.0-alpha.9 · L · Candidate locale / Local candidate
 
 - Palette facultative par instance, y compris en détail réduit. / Optional per-instance palette at all detail levels.

@@ -104,3 +104,21 @@ test("FC32/36 both guides keep the static fallback and local links", () => {
     }
   }
 });
+
+test("release provenance and module inventory match both guides", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.deepEqual(pkg.repository, {
+    type: "git",
+    url: "git+https://github.com/Marklhor/PhiMotion.git",
+  });
+  const count = readdirSync(new URL("src/", root)).filter(f => f.endsWith(".js")).length;
+  for (const guide of ["README.fr.md", "README.md"]) {
+    const text = read(guide);
+    assert.ok(text.includes(count + " modules"), guide);
+    assert.ok(text.includes("examples/contact-charge"), guide);
+    if (pkg.version.includes("-rc.")) {
+      assert.match(text, /version candidate|release candidate/i);
+      assert.doesNotMatch(text, /préversion alpha|an alpha release/i);
+    }
+  }
+});

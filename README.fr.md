@@ -2,11 +2,13 @@
 
 Auteur de PhiMotion — Marklhor
 
-**0.1.0-alpha.9** · [English](README.md) · [MPL-2.0](LICENSE)
+**0.1.0-rc.1** · [English](README.md) · [MPL-2.0](LICENSE)
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 
-Cette version est une préversion alpha. L’API peut évoluer. Le dépôt contient les tests et la documentation. L’archive de distribution contient les quatre modules, les deux guides, la licence et les métadonnées npm.
+Cette version candidate conserve le rendu W26 validé à partir de la référence E. L’archive de distribution contient 12 modules JavaScript, les deux guides, la licence et les métadonnées npm. Le projet complet inclut aussi les tests, les documents et la scène électrique de référence dans `examples/contact-charge`. Pour cette scène, conserver les modules associés du même commit. Le réglage expérimental du rythme reste sur sa branche dédiée.
+
+Pour la migration, conserver les réglages existants et laisser le moteur calculer la densité. En mode automatique, il dessine directement si la densité est inconnue ou si la capacité du cache est dépassée. Vérifier les empreintes des fichiers après copie et détruire chaque instance au démontage de sa scène.
 
 Avec `orderedCycle: true`, les images gardent leurs cases et se reforment dans l’ordre du DOM. La réserve est ignorée. Par défaut, la permutation reste active.
 

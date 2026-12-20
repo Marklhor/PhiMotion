@@ -2,11 +2,13 @@
 
 PhiMotion author — Marklhor
 
-**0.1.0-alpha.9** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
+**0.1.0-rc.1** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 
-This is an alpha release. The API may change. The repository includes tests and documentation. The distribution archive contains four modules, both guides, the licence and npm metadata.
+This release candidate preserves W26 rendering based on reference E. The distribution includes 12 modules, both guides, the licence and npm metadata. The complete project also includes tests, documentation and the baseline electric scene in `examples/contact-charge`. Keep that scene and its dependencies at the same commit. Experimental pacing stays on a separate branch.
+
+During migration, retain existing settings and let the engine compute density. Automatic mode draws directly when density is unknown or cache capacity is exceeded. Verify checksums after copying files and destroy each instance when unmounting its scene.
 
 With `orderedCycle: true`, images retain their slots and finish in DOM order. The reserve is ignored. Shuffling remains the default.
 

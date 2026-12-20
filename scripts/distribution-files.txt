@@ -97,3 +97,5 @@ examples/contact-charge/stepping.js
 tests/stepping.test.js
 examples/contact-charge/impulses.js
 tests/impulses.test.js
+examples/contact-charge/contact-response.js
+tests/contact-response.test.js

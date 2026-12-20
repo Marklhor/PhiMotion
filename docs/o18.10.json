@@ -16,5 +16,10 @@
     "path": "examples/contact-charge/impulses.js",
     "imports": ["math"],
     "consumers": ["contacts", "boundaries"]
+  },
+  {
+    "key": "contactResponse",
+    "path": "examples/contact-charge/contact-response.js",
+    "imports": ["math"]
   }
 ]

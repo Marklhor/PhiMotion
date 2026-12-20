@@ -5,5 +5,10 @@
     "imports": [
       "math"
     ]
+  },
+  {
+    "key": "stepping",
+    "path": "examples/contact-charge/stepping.js",
+    "imports": []
   }
 ]

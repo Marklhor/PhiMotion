@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { advancePlay, advanceReturn } from "./stepping.js";
 import { gripOffset, integrateMotion } from "./integration.js";
 import { faces, interact, releaseGrip } from "./interaction.js";
 import { bindPointer } from "./pointer.js";
@@ -932,21 +933,11 @@ function updateGame(now,dt){
  }
  if(!game.release){
   game.fade=clamp(game.fade+dt/140);
-  let remaining=Math.min(dt,100)/1000;
-  while(remaining>0){
-   const step=Math.min(remaining,1/contact.hz);game.age+=step*timer.rate;
-   solve(step);
-   remaining-=step
-  }
+  advancePlay(game,dt,timer.rate,contact.hz,solve);
   return
  }
  const back=game.release,scale=Math.max(timer.rate,settings.restoreFloor);
- let remaining=Math.min(dt*scale,back.duration-back.time);
- while(remaining>1e-8){
-  const step=Math.min(remaining,1000/contact.hz);
-  restoreStep(step,scale);remaining-=step
- }
- if(back.duration-back.time<1e-6){
+ if(advanceReturn(back,dt,scale,contact.hz,restoreStep)){
   overload.clear();game=null;timer.resumeAfterGame(!brake&&timer.elapsed>orbit.start&&timer.elapsed<returnAt);gesture.sample=null
  }
 }

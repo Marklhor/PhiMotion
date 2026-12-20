@@ -1,12 +1,14 @@
 # PhiMotion
 
+W27 in local development based on RC.1. See the optional module below.
+
 PhiMotion author — Marklhor
 
 **0.1.0-rc.1** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 
-This release candidate preserves W26 rendering based on reference E. The distribution includes 12 modules, both guides, the licence and npm metadata. The complete project also includes tests, documentation and the baseline electric scene in `examples/contact-charge`. Keep that scene and its dependencies at the same commit. Experimental pacing stays on a separate branch.
+This release candidate preserves W26 rendering based on reference E. The distribution includes 13 modules, both guides, the licence and npm metadata. The complete project also includes tests, documentation and the baseline electric scene in `examples/contact-charge`. Keep that scene and its dependencies at the same commit. Experimental pacing stays on a separate branch.
 
 During migration, retain existing settings and let the engine compute density. Automatic mode draws directly when density is unknown or cache capacity is exceeded. Verify checksums after copying files and destroy each instance when unmounting its scene.
 
@@ -94,3 +96,28 @@ Run `node --test` with Node.js 22 or 26. Engine tests need no dependency install
 Enable `fragmentReturn: { enabled: true }` for a 987–4,181 ms flight. Press a returning piece or hold on its path above the icons. When vertical scrolling is available, confirm by dragging sideways or holding. Other pieces continue home.
 
 Icon cache settings and SVG fallback are documented in the [W26 contract](docs/requirements.en.md).
+
+## W27 · Performance
+
+```js
+import { createPerformanceController } from "phimotion/performance";
+
+const controller = createPerformanceController({
+  performance: { adaptiveResolution: true },
+  budget: { maxPixelRatio: 2, maxPixels: 2400000, maxTextureBytes: 16777216 }
+});
+const initial = controller.measure(640, 280, 2, 2);
+controller.sample(16.7);
+controller.setInteraction(true);
+controller.setInteraction(false);
+if (controller.commitResolution("transition")) {
+  const { width, height } = controller.getSnapshot();
+  // Apply dimensions to the backing store at the safe boundary.
+}
+controller.resetMeasurements();
+controller.dispose();
+```
+
+The optional entry reuses the W17 policy. Direct source users can import `./src/performance.js`. The defaults shown above are upper bounds. Pass positive CSS dimensions, pixel density (default 1) and the integer number of identical surfaces (default 1) to measure. Pixel limits apply per surface, byte limits to combined raw RGBA storage. Each axis is capped at 4096 px. No Canvas is allocated. GPU overhead, temporary copies and differently sized textures are outside this model.
+
+Call sample once per active frame with elapsed milliseconds. Mark grips with setInteraction. The host chooses a safe transition ("transition" or "parked") to commit a step. Read the plan after measurement or a step. The resolution field is the cap, effectivePixelRatio is the planned ratio and estimatedBytes the theoretical cost. Reset measurements on pause or visibility changes. Profiles persist. Disposal is idempotent and subsequent calls to other methods throw. This module owns no frame loop, scene coordination or physics.

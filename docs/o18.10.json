@@ -10,5 +10,11 @@
     "key": "stepping",
     "path": "examples/contact-charge/stepping.js",
     "imports": []
+  },
+  {
+    "key": "impulses",
+    "path": "examples/contact-charge/impulses.js",
+    "imports": ["math"],
+    "consumers": ["contacts", "boundaries"]
   }
 ]

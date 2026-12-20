@@ -95,3 +95,5 @@ docs/o18.10.json
 tests/integration.test.js
 examples/contact-charge/stepping.js
 tests/stepping.test.js
+examples/contact-charge/impulses.js
+tests/impulses.test.js

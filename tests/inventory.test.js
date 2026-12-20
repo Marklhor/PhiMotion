@@ -8,9 +8,9 @@ test("O16 public exports remain independent of the experiment", () => {
   assert.deepEqual(Object.keys(api).sort(), ["MarklhorPreset","MarklhorTheme","createPhiMotion"]);
 });
 
-test("O18.10.8 static dependency inventory agrees with ECMAScript sources", () => {
+test("O18.10.9 static dependency inventory agrees with ECMAScript sources", () => {
   const summary = execFileSync(process.execPath, [
     "--experimental-vm-modules", "scripts/check-inventory.mjs"
   ], { encoding: "utf8" });
-  assert.deepEqual(JSON.parse(summary), { engine: 12, experiment: 12, shared: 4 });
+  assert.deepEqual(JSON.parse(summary), { engine: 12, experiment: 13, shared: 4 });
 });

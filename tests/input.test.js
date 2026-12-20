@@ -1803,3 +1803,127 @@ test("W17 a parked overload may reduce resolution once and preserve the stored o
   assert.deepEqual(engine.getDisplayOrder(), initial);
   engine.destroy();
 });
+
+test("W21 destroy releases the backing store and preserves detached queries", () => {
+  const { engine, canvas, removed, restore, advance } = recoveryScene();
+  engine.pause();
+  const { play, getState, getPerformance, isInteractive, destroy } = engine;
+  const snapshot = getPerformance();
+  assert.ok(canvas.width > 0);
+  destroy();
+  destroy();
+  restore();
+  play();
+  advance(4);
+  assert.equal(removed(), 1);
+  assert.equal(canvas.width, 0);
+  assert.equal(getState(), "paused");
+  assert.equal(isInteractive(), true);
+  assert.deepEqual(getPerformance(), snapshot);
+  getPerformance().fps = -1;
+  assert.deepEqual(getPerformance(), snapshot);
+});
+
+test("W21 failed mount releases the partially allocated surface", () => {
+  let canvas;
+  assert.throws(() => fixture(true, {}, 0, 4, {
+    append(el) { canvas = el; },
+    prepare() {
+      globalThis.ResizeObserver = class {
+        observe() { throw Error("failed observe"); }
+        disconnect() {}
+      };
+    },
+  }), /failed observe/);
+  assert.equal(canvas.width, 0);
+});
+
+test("W21 destroy releases resources even if pointer release fails", () => {
+  let canvas;
+  const { send, engine } = fixture(true, {}, 0, 4, {
+    append(el) { canvas = el; },
+    prepare(root) {
+      root.hasPointerCapture = () => true;
+      root.releasePointerCapture = () => { throw Error("lost capture"); };
+    },
+  });
+  send("pointerdown", 28);
+  assert.throws(() => engine.destroy(), /lost capture/);
+  assert.equal(canvas.width, 0);
+  engine.destroy();
+});
+
+test("W21 retained handles and detached commands release every owned canvas", async () => {
+  const { queryObjects } = await import("node:v8");
+  class OwnedCanvas {}
+  function mount() {
+    return fixture(true, {}, 0, 4, {
+      append(canvas) {
+        Object.setPrototypeOf(canvas, OwnedCanvas.prototype);
+      },
+    }).engine;
+  }
+
+  const handles = Array.from({ length: 12 }, mount);
+  const commands = handles.map(({ play }) => play);
+  // Replace the test fixture's global mock DOM, which keeps its own handlers.
+  fixture().engine.destroy();
+  assert.equal(queryObjects(OwnedCanvas, { format: "count" }), 12);
+  for (const handle of handles) handle.destroy();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(queryObjects(OwnedCanvas, { format: "count" }), 0);
+  for (const play of commands) play();
+  for (const handle of handles) handle.destroy();
+});
+
+test("W21 lost, restored and destroyed sweeps close their own sheets once", () => {
+  const prior = globalThis.OffscreenCanvas;
+  const sheets = [];
+  let lose, restore;
+  try {
+    globalThis.OffscreenCanvas = class {
+      getContext() { return document.createElement("canvas").getContext("2d"); }
+      transferToImageBitmap() {
+        const bitmap = { calls: 0, close() { this.calls++; } };
+        sheets.push(bitmap);
+        return bitmap;
+      }
+    };
+    const f = fixture(true, {}, 0, 12, {
+      prepare(root) {
+        for (const img of root.querySelectorAll("img:not([data-pm-reserve])"))
+          img.ownerDocument = document;
+        const make = document.createElement;
+        document.createElement = () => {
+          const el = make();
+          el.getContext("2d").getImageData = () => ({ data: new Uint8ClampedArray(80 * 80 * 4).fill(255) });
+          el.addEventListener = (name, fn) => {
+            if (name === "contextlost") lose = fn;
+            if (name === "contextrestored") restore = fn;
+          };
+          return el;
+        };
+      },
+    });
+    function sweep() {
+      f.send("pointerdown", 28);
+      f.send("pointermove", 688);
+      f.advance(5);
+      f.send("pointerup", 688);
+    }
+    sweep();
+    const before = sheets.length;
+    assert.ok(before > 0);
+    lose();
+    assert.ok(sheets.every(s => s.calls === 1));
+    restore();
+    sweep();
+    assert.ok(sheets.length > before);
+    f.engine.destroy();
+    f.engine.destroy();
+    assert.ok(sheets.every(s => s.calls === 1));
+  } finally {
+    if (prior === undefined) delete globalThis.OffscreenCanvas;
+    else globalThis.OffscreenCanvas = prior;
+  }
+});

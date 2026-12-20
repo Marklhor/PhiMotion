@@ -19,12 +19,41 @@ import {
   smooth,
 } from "./domain.js";
 import { Cloud } from "./cloud.js";
-import { render } from "./render.js";
+import { render, releaseSurfaces } from "./render.js";
 export { MarklhorTheme, MarklhorPreset } from "./domain.js";
 // A shared pointerdown event can cross several hosts. Never retain hosts
 // or pointer IDs globally. The first row entered owns that gesture.
 const claimedStarts = new WeakSet();
 const recoveryWindowMs = 30_000;
+// Keep detached methods safe even when the host retains the public handle.
+// This scope must not capture the factory's DOM, callbacks or drawing state.
+function publicHandle(live) {
+  let state, interactive, performance;
+  const command = (key) => (...args) => live?.[key](...args);
+  return {
+    play: command("play"),
+    pause: command("pause"),
+    stop: command("stop"),
+    reverse: command("reverse"),
+    release: command("release"),
+    getState: () => live ? live.getState() : state,
+    getDisplayOrder: command("getDisplayOrder"),
+    setInteractive: command("setInteractive"),
+    setFreePlay: command("setFreePlay"),
+    isInteractive: () => live ? live.isInteractive() : interactive,
+    getPerformance: () => live ? live.getPerformance() : { ...performance },
+    destroy() {
+      if (!live) return;
+      const current = live;
+      state = current.getState();
+      interactive = current.isInteractive();
+      performance = current.getPerformance();
+      live = null;
+      current.destroy();
+    },
+  };
+}
+
 export function createPhiMotion(root, settings = {}, onState = () => {}) {
   if (typeof onState !== "function") throw new TypeError("onState");
   const config = options(settings),
@@ -937,9 +966,6 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
   let size,
     observer,
     mounted = false;
-  function clearSurfaces() {
-    scene.profiles = scene.sheets = null;
-  }
   // One recovery in a rolling 30s window. Never recreate the host or its SVGs.
   function fallback(permanent = false) {
     if (lost || abort.signal.aborted) return;
@@ -954,7 +980,7 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
       root.releasePointerCapture(id);
     scene.brush = null;
     parkVisible();
-    clearSurfaces();
+    releaseSurfaces(scene);
     restoreLabels();
     root.classList.remove("pm-cloud");
     root.classList.add("pm-lost");
@@ -970,7 +996,8 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     clearTimeout(hold);
     size?.disconnect();
     observer?.disconnect();
-    clearSurfaces();
+    releaseSurfaces(scene);
+    canvas.width = 0;
     canvas.remove();
     restoreLabels();
     root.classList.remove("pm-active", "pm-cloud", "pm-lost");
@@ -1343,22 +1370,16 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     dispose();
     throw error;
   }
-  const whenLive =
-    (command) =>
-    (...args) => {
-      if (!abort.signal.aborted) return command(...args);
-    };
-  return {
-    play: whenLive(play),
-    pause: whenLive(pause),
-    stop: whenLive(stop),
-    reverse: whenLive(reverse),
-    release: whenLive(release),
+  return publicHandle({
+    play,
+    pause,
+    stop,
+    reverse,
+    release,
     getState: () => state,
-    getDisplayOrder: whenLive(() => displaySources.slice()),
+    getDisplayOrder: () => displaySources.slice(),
     setInteractive,
     setFreePlay(value) {
-      if (abort.signal.aborted) return;
       if (typeof value !== "boolean") throw new TypeError("freePlay");
       free = value;
       sequence.length = 0;
@@ -1367,10 +1388,12 @@ export function createPhiMotion(root, settings = {}, onState = () => {}) {
     isInteractive: () => interactive,
     getPerformance: () => quality.snapshot(),
     destroy() {
-      if (abort.signal.aborted) return;
-      if (gesture && root.hasPointerCapture?.(gesture.id))
-        root.releasePointerCapture(gesture.id);
-      dispose();
+      try {
+        if (gesture && root.hasPointerCapture?.(gesture.id))
+          root.releasePointerCapture(gesture.id);
+      } finally {
+        dispose();
+      }
     },
-  };
+  });
 }

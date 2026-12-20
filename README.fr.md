@@ -69,6 +69,12 @@ Remplace les textes alternatifs par les vrais noms des images. L’exemple revie
 
 - Un maintien reconstruit les textures visibles en 3 s. Couper les entrées conserve les voisins en pause. Une seule image reste interactive sans permutation automatique.
 
+## Durée de vie de la rangée
+
+Appelle `engine.destroy()` au démontage de la rangée. La destruction est définitive et peut être répétée. Elle arrête la boucle, annule les temporisations, déconnecte les observateurs et libère les surfaces et les feuilles de balayage de cette instance. La racine et les images HTML appartiennent à l’application. Leurs libellés accessibles sont restaurés.
+
+Après destruction, les commandes restent sans effet, même si elles ont été conservées séparément. `getDisplayOrder()` renvoie `undefined`. `getState()`, `isInteractive()` et `getPerformance()` exposent les dernières valeurs avant destruction. Chaque lecture des performances fournit une copie. Pour rejouer, crée une nouvelle instance. Le navigateur décide du moment où la mémoire graphique redevient disponible.
+
 ## Contacts entre nuage et icônes
 
 Active le réglage `cloudInteraction: { enabled: true }` à la création pour jouer avec les cubes capturés. Leur passage décompose les icônes en lecture et en jeu libre. La pause classique reste protégée. Prévois une zone de prise au-dessus de la ligne avec `.pm-active.pm-cloud::before` positionné en absolu, de la hauteur du nuage.

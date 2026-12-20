@@ -69,6 +69,12 @@ Replace the alt text with the actual image names. The example returns to static 
 
 - Holding restores the visible textures in 3 s. Disabling input preserves paused neighbours. A single image remains interactive without automatic swapping.
 
+## Row lifetime
+
+Call `engine.destroy()` when unmounting a row. Disposal is final and safe to repeat. It stops the loop, cancels timers, disconnects observers and releases this instance’s surfaces and sweep sheets. The host retains ownership of its root and HTML images. Their accessibility labels are restored.
+
+After disposal, commands have no effect, even when saved separately. `getDisplayOrder()` returns `undefined`. `getState()`, `isInteractive()` and `getPerformance()` report the last values before disposal. Performance queries return fresh copies. Create a new instance to restart. The browser controls when graphics memory becomes available again.
+
 ## Cloud contact
 
 Pass `cloudInteraction: { enabled: true }` at creation to let held cubes trigger icons during playback and free play. Ordinary pause protects the row. Extend the hit area above the row using an absolutely positioned `.pm-active.pm-cloud::before` matching the cloud height.

@@ -90,3 +90,5 @@ Exécute `node --test` avec Node.js 22 ou 26. Les tests du moteur ne demandent a
 [Modifications](CHANGELOG.md) · [Contribution](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Identité graphique](TRADEMARKS.md)
 
 Active `fragmentReturn: { enabled: true }` pour laisser de 987 à 4 181 ms aux cubes relâchés. Appuie sur un cube en retour ou maintiens le contact sur sa trajectoire au-dessus des icônes. Sur écran tactile avec défilement vertical, glisse horizontalement ou maintiens l’appui pour confirmer. Les cubes hors de portée continuent leur trajet.
+
+Configuration du cache des icônes et repli SVG dans le [contrat W26](docs/requirements.fr.md).

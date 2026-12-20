@@ -90,3 +90,5 @@ Run `node --test` with Node.js 22 or 26. Engine tests need no dependency install
 [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Brand assets](TRADEMARKS.md)
 
 Enable `fragmentReturn: { enabled: true }` for a 987–4,181 ms flight. Press a returning piece or hold on its path above the icons. When vertical scrolling is available, confirm by dragging sideways or holding. Other pieces continue home.
+
+Icon cache settings and SVG fallback are documented in the [W26 contract](docs/requirements.en.md).

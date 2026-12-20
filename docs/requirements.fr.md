@@ -68,7 +68,7 @@ Les cubes visibles proches du contact partent en premier. La phase de vol déter
 | `spinScale` | 1 | 0–2 |
 | `rewardStrength` | 1 | 0–1 |
 
-Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 50 entrées dont performance avec 14 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
+Durées en ms, rayons en pixels CSS, nombres de fragments entiers, autres valeurs sans unité. La poursuite est aussi plafonnée au tiers de returnMs. Le contrat contient 51 entrées dont performance avec 14 sous-clés. Une valeur explicite de minReturnMs supérieure à returnMs est refusée. Si le minimum est omis, il est limité à returnMs. Le décalage effectif de fragmentStaggerMs ne dépasse pas 14 % de durationMs.
 
 ## Recette des lots B, C et D
 
@@ -171,3 +171,22 @@ fragmentPalette accepte null par défaut ou quatre couleurs #RRGGBB en deux pair
 ## W17 · Résolution stable
 
 W17 dissocie le détail de la résolution. Les paramètres de performance appartiennent à chaque instance. adaptiveResolution à false garde le plafond initial tout en permettant le LOD graphique. Les redimensionnements réels de la zone restent actifs. En mode adaptatif, la résolution peut baisser après 2 000 ms sous 25 i/s et remonter après 8 000 ms régulières à au moins 55 i/s, par palier à la transition automatique ou à la mise au repos de secours. Une fenêtre de mesure de plus d’une seconde interrompt la série. getPerformance().resolution indique le plafond de qualité, la taille effective dépend aussi de l’écran et du budget en pixels. Le choix des icônes est indépendant du détail.
+
+## W26 · Textures des icônes
+
+Le profil E de W25 garde la superposition d’origine. La surface de préparation est réutilisée par scène. Les dimensions et marges sont en pixels physiques entiers. Le cache est local et borné.
+
+| Paramètre | Défaut | Valeurs |
+|---|---|---|
+| `rendering.textures.strategy` | auto | auto, adaptive, direct |
+| `rendering.textures.maxEntries` | 24 | 1–64 |
+| `rendering.textures.stagingSize` | 192 | 64–256 px |
+| `rendering.textures.padding` | 4 | 0–8 px |
+
+Le mode `direct` dessine le SVG. Le mode `auto` utilise le cache si la densité est connue et si toutes les icônes visibles y tiennent. Le mode `adaptive` permet aussi une rotation au-delà du nombre maximal. Le plus ancien élément est évincé en premier. La préparation est ignorée si la texture et ses deux marges dépassent la surface. En cas d’échec de préparation, le dessin direct prend le relais pour le reste de la scène.
+
+La source, la taille, la densité et la position sous-pixel invalident une entrée. La destruction libère aussi les surfaces internes. Tests dans `tests/geometry.test.js`.
+
+```js
+createPhiMotion(root, { rendering: { textures: { strategy: "auto" } } })
+```

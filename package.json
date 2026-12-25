@@ -10,7 +10,8 @@
   "license": "MPL-2.0",
   "exports": {
     ".": "./src/index.js",
-    "./performance": "./src/performance.js"
+    "./performance": "./src/performance.js",
+    "./surfaces": "./src/surfaces.js"
   },
   "files": [
     "src",

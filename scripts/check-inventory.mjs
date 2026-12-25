@@ -14,6 +14,10 @@ for (const input of inputs) {
   }
 }
 nodes.push(...inputs, { key: "performance", path: "src/performance.js", imports: ["configuration", "quality"] });
+nodes.push({
+  key: "surfaces", path: "src/surfaces.js",
+  imports: ["domain", "lifecycle", "performance"],
+});
 const paths = new Map(nodes.map(n => [n.key, n.path]));
 assert.equal(paths.size, nodes.length);
 const files = ["src", "examples/contact-charge"].flatMap(dir =>

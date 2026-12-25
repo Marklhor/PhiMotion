@@ -1,6 +1,6 @@
 # PhiMotion
 
-W28 in local development based on RC.1. See the optional module below.
+Development version based on RC.1. Scroll surfaces are available on this branch.
 
 PhiMotion author — Marklhor
 
@@ -8,7 +8,7 @@ PhiMotion author — Marklhor
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 
-This release candidate preserves W26 rendering based on reference E. The distribution includes 13 modules, both guides, the licence and npm metadata. The complete project also includes tests, documentation and the baseline electric scene in `examples/contact-charge`. Keep that scene and its dependencies at the same commit. Experimental pacing stays on a separate branch.
+This release candidate preserves W26 rendering based on reference E. The distribution includes 14 modules, both guides, the licence and npm metadata. The complete project also includes tests, documentation and the baseline electric scene in `examples/contact-charge`. Keep that scene and its dependencies at the same commit.
 
 During migration, retain existing settings and let the engine compute density. Automatic mode draws directly when density is unknown or cache capacity is exceeded. Verify checksums after copying files and destroy each instance when unmounting its scene.
 
@@ -127,3 +127,19 @@ Call sample once per active frame with elapsed milliseconds. Mark grips with set
 Pass a fresh W27 controller to the reference contact scene via the renderController option of mountScene. The scene owns and disposes it. Without this option it retains the historical density of 2. The controller measures the canvas and texture using measurePair(width, height, textureWidth, textureHeight, dpr). The budget covers both rounded RGBA surfaces. The controller allocates no rendering buffers.
 
 getRendering() reports dimensions and theoretical cost. setPixelRatio(dpr) requests a density subject to controller caps. null restores screen density. A grip defers the request until release. CSS reflow preserves topology, maps relative positions and recalculates bounds and routes. A geometry change can alter subsequent collisions. No global coordination or experimental electrical pacing is included.
+
+## Optional surfaces · M9–M16
+
+Import this entry only for independent, non-nested HTML cards. The image API is unchanged. An array of cards shares one canvas. Call destroy() before replacing the cards. The engine does not capture gestures.
+
+```js
+import { createSurfaceMotion } from "phimotion/surfaces";
+const scene = createSurfaceMotion(document.querySelectorAll("article"), {
+  attraction: "line", bandRatio: 0.18, spread: 49, maxActive: 280,
+});
+// scene.pause(), scene.play(), scene.status(), scene.destroy()
+```
+
+Use `attraction: "point"` with `targetX: 0.75` to aim at three quarters of the viewport width. Native scrolling drives the scene and the original HTML returns at rest. See [options](docs/requirements.en.md) and open the [browser test](tests/surfaces.html) through a local HTTP server to check both modes.
+
+Open the [interactive demo](examples/surface-motion/index.html) via a local server to compare attractions. Use `scene.configure(options)` to replace settings while scrolling. Omitted options return to their defaults.

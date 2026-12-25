@@ -9,6 +9,10 @@ README.md
 SECURITY.md
 TRADEMARKS.md
 benchmarks/geometry.js
+examples/surface-motion/art.js
+examples/surface-motion/demo.js
+examples/surface-motion/index.html
+examples/surface-motion/style.css
 docs/O16.md
 docs/PhiMotion-constraints.en.md
 docs/PhiMotion-contraintes.fr.md
@@ -72,6 +76,7 @@ src/performance.js
 src/projection.js
 src/quality.js
 src/render.js
+src/surfaces.js
 src/texture.js
 tests/cloud.test.js
 tests/distribution.test.js
@@ -82,6 +87,8 @@ tests/inventory.test.js
 tests/modules.test.js
 tests/performance.test.js
 tests/requirements.test.js
+tests/surfaces.test.js
+tests/surfaces.html
 tests/isolation.test.js
 docs/O18.md
 docs/o18.json

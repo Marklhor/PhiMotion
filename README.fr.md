@@ -1,6 +1,6 @@
 # PhiMotion
 
-W28 en développement local sur la base de la RC.1. Le module facultatif est documenté ci-dessous.
+Version de développement basée sur la RC.1. Les surfaces au défilement sont disponibles dans cette branche.
 
 Auteur de PhiMotion — Marklhor
 
@@ -8,7 +8,7 @@ Auteur de PhiMotion — Marklhor
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 
-Cette version candidate conserve le rendu W26 validé à partir de la référence E. L’archive de distribution contient 13 modules JavaScript, les deux guides, la licence et les métadonnées npm. Le projet complet inclut aussi les tests, les documents et la scène électrique de référence dans `examples/contact-charge`. Pour cette scène, conserver les modules associés du même commit. Le réglage expérimental du rythme reste sur sa branche dédiée.
+Cette version candidate conserve le rendu W26 validé à partir de la référence E. L’archive de distribution contient 14 modules JavaScript, les deux guides, la licence et les métadonnées npm. Le projet complet inclut aussi les tests, les documents et la scène électrique de référence dans `examples/contact-charge`. Pour cette scène, conserver les modules associés du même commit.
 
 Pour la migration, conserver les réglages existants et laisser le moteur calculer la densité. En mode automatique, il dessine directement si la densité est inconnue ou si la capacité du cache est dépassée. Vérifier les empreintes des fichiers après copie et détruire chaque instance au démontage de sa scène.
 
@@ -127,3 +127,19 @@ Appeler sample une fois par image active avec le délai réel en millisecondes. 
 Dans la scène de contact de référence, transmettre un contrôleur W27 neuf à mountScene via renderController. La scène en prend possession et le détruit à son démontage. Sans cette option, elle conserve sa densité historique de 2. Le contrôleur mesure simultanément le Canvas et la texture avec measurePair(width, height, textureWidth, textureHeight, dpr). Le budget porte sur la somme des pixels RGBA arrondis. Aucun tampon réel n'est alloué par le contrôleur.
 
 getRendering() indique les dimensions et le coût théorique des deux surfaces. setPixelRatio(dpr) demande une densité dans les plafonds du contrôleur. null rétablit la densité de l'écran. Pendant une prise, la demande attend le lâcher. Le redimensionnement CSS conserve la topologie, recale les positions relatives et recalcule les limites et itinéraires. Une nouvelle taille peut changer les collisions futures. Aucune coordination globale ou modification de la physique électrique expérimentale.
+
+## Surfaces facultatives · M9–M16
+
+Importer cette entrée uniquement pour des cartes HTML indépendantes et non imbriquées. Les images conservent leur API. Un tableau de cartes partage un canevas. Appeler destroy() avant de remplacer les cartes. Le moteur ne capture aucun geste.
+
+```js
+import { createSurfaceMotion } from "phimotion/surfaces";
+const scene = createSurfaceMotion(document.querySelectorAll("article"), {
+  attraction: "line", bandRatio: 0.18, spread: 49, maxActive: 280,
+});
+// scene.pause(), scene.play(), scene.status(), scene.destroy()
+```
+
+Pour attirer les fragments vers un point, utiliser `attraction: "point"` et `targetX: 0.75` pour viser les trois quarts de la largeur de la fenêtre. La scène utilise le défilement natif et rétablit les cartes HTML au repos. Voir [les options](docs/requirements.fr.md) et ouvrir [le test navigateur](tests/surfaces.html) depuis un serveur HTTP local pour vérifier les deux modes.
+
+Ouvre [la démo interactive](examples/surface-motion/index.html) depuis un serveur local pour comparer les deux attractions. Utilise `scene.configure(options)` pour remplacer les réglages pendant le défilement. Les options omises retrouvent leurs valeurs par défaut.

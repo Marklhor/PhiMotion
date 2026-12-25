@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+<title>Surface Motion · PhiMotion</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<header>
+  <div class="wrap bar">
+    <strong><svg viewBox="0 0 36 38" width="32" height="34" aria-hidden="true">
+      <path fill="#ed642f" d="M18 0 35 9 18 18 1 9Z"/>
+      <path fill="#17465a" d="M0 12 16 21V38L0 29Z"/>
+      <path fill="#398b9d" d="M36 12 20 21V38L36 29Z"/>
+    </svg>PhiMotion</strong>
+    <button id="auto" aria-pressed="false"><svg viewBox="0 0 18 18" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 2L16 9 4 16Z"/></svg><span>Défilement auto</span></button>
+  </div>
+</header>
+<main class="wrap">
+  <h1>Surface Motion</h1>
+  <p class="intro">Fais défiler les paysages et observe les cubes au bord inférieur de l’écran.</p>
+  <p id="notice" role="status" hidden></p>
+  <div class="layout">
+    <aside aria-label="Réglages de l’animation">
+      <fieldset>
+        <legend>Attraction</legend>
+        <div class="switch">
+          <label><input type="radio" name="mode" value="line">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19H21M6 4V14M12 4V14M18 4V14"/></svg>Ligne</label>
+          <label><input type="radio" name="mode" value="point" checked>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4L10 13M21 4L14 13M12 4V12"/><circle cx="12" cy="18" r="2"/></svg>Point</label>
+        </div>
+      </fieldset>
+      <button id="toggle" aria-expanded="false" aria-controls="controls">Réglages <span>＋</span></button>
+      <div id="controls">
+        <div id="sliders"></div>
+        <details><summary>Réglages avancés</summary><div id="advanced"></div></details>
+        <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5V11H10M4 11A8 8 0 1 1 6 18"/></svg>Réinitialiser</button>
+      </div>
+    </aside>
+    <section aria-label="Galerie de paysages" id="gallery"></section>
+  </div>
+</main>
+<script type="module" src="./demo.js"></script>
+</html>

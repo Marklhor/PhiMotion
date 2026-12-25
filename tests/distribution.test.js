@@ -71,7 +71,11 @@ test("SEC-007 only records are accepted as configuration", () => {
 test("FC23/33 public entry loads without a DOM and ships only local modules", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.license, "MPL-2.0");
-  assert.deepEqual(pkg.exports, { ".": "./src/index.js", "./performance": "./src/performance.js" });
+  assert.deepEqual(pkg.exports, {
+    ".": "./src/index.js",
+    "./performance": "./src/performance.js",
+    "./surfaces": "./src/surfaces.js",
+  });
   assert.deepEqual(pkg.files, ["src", "LICENSE"]);
   assert.deepEqual(Object.keys(api).sort(), [
     "MarklhorPreset",

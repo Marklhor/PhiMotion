@@ -345,3 +345,10 @@ Alpha.8 · J11.3–J11.12 · FC43 · [Français](distribution.fr.md) · [English
 - L16–L18 · Risques de fragments noirs, de variation de couleur lors des changements de détail et de résidu à la pose. Conserver la dominante par case et fragment et restaurer le SVG. / Prevent dark fragments, LOD hue changes and landing artifacts with stable per-fragment hues and source restoration.
 - L19–L20 · Amplitude et durée réglées dans la scène Fibonacci du site. / Scope amplitude and timing to the host's Fibonacci scene.
 - L21–L22 · Vérifier les bords, les commandes, la réduction des animations et les trajectoires de la Home. / Check edges, controls, reduced motion and Home paths.
+
+## M9–M16 · Surfaces au défilement / Scroll surfaces
+
+- M9–10 · Destination ponctuelle ou ligne basse. Défilement natif et progression réversible. / Point or bottom line. Native scrolling and reversible progress.
+- M11–13 · Cartes non imbriquées, texture locale, budget commun et cinq niveaux de détail. / Non-nested cards, local texture, shared budget and five detail levels.
+- M14–15 · Restitution HTML, réduction des animations, sélection et isolation. / Restore native HTML on rest, reduced motion and selection. Check isolation.
+- M16 · Comparer la géométrie et la taille du module avec le prototype, puis contrôler le premier défilement sur mobile physique et Safari. / Compare geometry and module size against the prototype, then check cold scrolling on physical devices and Safari.

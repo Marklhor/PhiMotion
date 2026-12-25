@@ -190,3 +190,19 @@ La source, la taille, la densité et la position sous-pixel invalident une entr�
 ```js
 createPhiMotion(root, { rendering: { textures: { strategy: "auto" } } })
 ```
+
+## M9–M16 · phimotion/surfaces
+
+Contrat propre à createSurfaceMotion. Le préréglage des images reste indépendant. Une scène possède de 1 à 100 cartes non imbriquées, un canevas et une boucle au défilement. Les lecteurs peuvent suspendre, reprendre ou détruire la scène via pause(), play() et destroy(). status() expose active, level, failed, paused et destroyed.
+
+| Option | Défaut | Domaine |
+|---|---|---|
+| attraction | line | line, point |
+| targetX | 0.5 | 0–1 (point) |
+| bandRatio | 0.18 | 0.08–0.30 (80–220 px) |
+| spread | 49 | 0–100 px |
+| maxActive | 280 | 1–400 |
+| restMs | 155 | 50–400 ms |
+| settleMs | 210 | 50–500 ms |
+
+Plafond de 120 fragments sous 600 px. Le rendu associe texture, rotation, couleur, explosion, étirement et absorption au bord inférieur. La première image de la carte peut fournir la texture si elle est chargée, centrée, sans bordure et de même origine ou embarquée. Les autres éléments utilisent la palette. data-pm-tone="blue" inverse la dominante. Aucun texte rasterisé. Les sauts dépassant 65 % de la hauteur en un événement rétablissent directement le HTML. La densité et les effets baissent sous charge. Suspendre et détruire avant de remplacer les cartes. Éviter les conteneurs transformés et les masques concurrents.

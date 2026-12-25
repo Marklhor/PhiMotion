@@ -8,15 +8,19 @@ import {
   createBoundaries,
   obstacle,
 } from "../examples/contact-charge/boundaries.js";
-import { presets } from "../examples/contact-charge/settings.js";
-import { createMaterialModel } from "../examples/contact-charge/materials.mjs";
+import { createSceneOptions } from "../examples/contact-charge/settings.js";
+import { createMaterialModel, materialDefaults } from "../examples/contact-charge/materials.mjs";
 import { createResidualCharge } from "../examples/contact-charge/residual-charge.mjs";
 import { createCascade } from "../examples/contact-charge/cascade.mjs";
 
 const read = (file) =>
   JSON.parse(readFileSync(new URL("../" + file, import.meta.url)));
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + " vs " + y);
-const profile = presets[0];
+// Keep the O18 reference coefficients independent of the interactive demo.
+const profile = createSceneOptions({
+  charge: { enabled: true },
+  electricity: { ...materialDefaults, enabled: true },
+});
 const body = (id) => ({
   id,
   cx: 50 + 10 * id,

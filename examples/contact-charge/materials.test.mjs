@@ -6,10 +6,11 @@ import { materialDefaults, createMaterialModel, cubeRole } from './materials.mjs
 import { presets } from './settings.js';
 
 const defaults=presets[0].electricity;
+const originalPalette=createElectricity({...materialDefaults,enabled:true});
 const orange={id:0},blue={id:2};
 
 test('O14 palette and support bindings retain all impact coefficients',()=>{
-  const model=createMaterialModel(defaults);
+  const model=createMaterialModel(originalPalette);
   for(const [a,source] of [[orange,100],[blue,120]]){
     const contacts=[
       [orange,'pair',0,0,100],[blue,'pair',0,0,120],[null,'button',0,-1,160],

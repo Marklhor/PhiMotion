@@ -51,6 +51,44 @@ test("separate lifecycle, terminal disposal and bounded speed", () => {
   assert.equal(a.step(100), 0);
   assert.equal(b.disposed, false);
 });
+test("the electric demo starts and resets with the 56% Fusion profile", () => {
+  const profiles = createProfiles();
+  const initial = profiles.current;
+  assert.equal(initial.speedPercent, 56);
+  assert.equal(initial.charge.chargeMs, 904);
+  assert.equal(initial.charge.blastPercent, 137);
+  assert.equal(initial.electricity.materials.steel, 147);
+  assert.equal(initial.electricity.bindings.button, "steel");
+  assert.equal(initial.impacts.style, "fusion");
+  assert.equal(initial.impacts.contactRays, 14);
+  assert.equal(initial.impacts.obstacleIntensityPercent, 42);
+  profiles.save({ ...initial, speedPercent: 85 });
+  assert.deepEqual(profiles.save(profiles.defaults), initial);
+});
+
+test("electric motion follows the selected profile, reset and independent switches", () => {
+  const p = createProfiles();
+  const other = createProfiles();
+  const toggle = (key, enabled) => p.save({
+    ...p.current, [key]: { ...p.current[key], enabled },
+  });
+  assert.equal(p.electric, true);
+  toggle("charge", false);
+  assert.equal(p.electric, true);
+  toggle("electricity", false);
+  toggle("impacts", false);
+  toggle("electricity", true);
+  assert.equal(p.electric, false);
+  assert.equal(other.electric, true);
+  p.save(p.defaults);
+  assert.equal(p.electric, true);
+  p.select(1, 56);
+  assert.equal(p.electric, false);
+  p.select(0, 71);
+  assert.equal(p.electric, true);
+  assert.equal(p.current.speedPercent, 56);
+});
+
 test("invalid profile cannot replace current, zero speed survives switching", () => {
   const a = createProfiles(),
     b = createProfiles();

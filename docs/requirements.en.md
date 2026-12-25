@@ -190,3 +190,19 @@ Source, size, density and subpixel phase invalidate an entry. Disposal releases 
 ```js
 createPhiMotion(root, { rendering: { textures: { strategy: "auto" } } })
 ```
+
+## M9–M16 · phimotion/surfaces
+
+Separate createSurfaceMotion contract. The image preset stays independent. One scene owns 1–100 non-nested cards, one canvas and one scroll-driven loop. Use pause(), play() and destroy(). status() reports active, level, failed, paused and destroyed.
+
+| Option | Default | Range |
+|---|---|---|
+| attraction | line | line, point |
+| targetX | 0.5 | 0–1 (point) |
+| bandRatio | 0.18 | 0.08–0.30 (80–220 px) |
+| spread | 49 | 0–100 px |
+| maxActive | 280 | 1–400 |
+| restMs | 155 | 50–400 ms |
+| settleMs | 210 | 50–500 ms |
+
+Below 600 px the cap is 120 fragments. Rendering combines texture, rotation, color, burst, stretch and absorption at the lower edge. The first image can supply texture if decoded, centered, borderless and same-origin or embedded. Other elements use palette colors. data-pm-tone="blue" switches the dominant hue. No text rasterization. A single jump exceeding 65% of viewport height restores HTML immediately. Density and detail adapt under load. Pause and destroy before replacing cards. Avoid transformed containers and competing masks.

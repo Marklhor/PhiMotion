@@ -48,7 +48,11 @@ const body = (id) => ({
 test("O18.2/6 all O17 modules classified once, current exports kept separate", () => {
   const c = read("docs/o18.json"),
     pkg = read("package.json");
-  assert.deepEqual(pkg.exports, { ".": "./src/index.js", "./performance": "./src/performance.js" });
+  assert.deepEqual(pkg.exports, {
+    ".": "./src/index.js",
+    "./performance": "./src/performance.js",
+    "./surfaces": "./src/surfaces.js",
+  });
   assert.deepEqual(pkg.files, ["src", "LICENSE"]);
   assert.deepEqual(
     c.groups.flatMap((g) => g.files).sort(),

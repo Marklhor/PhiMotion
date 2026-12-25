@@ -1,5 +1,12 @@
 # PhiMotion · Recette locale / Local qualification
 
+## M9–M16 · Surface Motion · Local
+
+- Sur la base de `4f3d989`, les 20 200 poses (50 cellules × 101 instants × 2 attractions × 2 formats) concordent avec `483dae8` et le moteur de l’alpha.9. Le fichier `src/surfaces.js` seul, compressé avec gzipSync sous Node 26, passe de 4 678 à 4 921 octets. Les modules existants du moteur restent inchangés.
+- Edge 159 sous Windows, sans interface. `tests/surfaces.html` vérifie le défilement dans les deux sens, le dessin, le retour HTML et une perte simulée du contexte Canvas. Formats testés 1280×800, 390×844, 320×568 et 844×390, plus 390×844 avec mouvement réduit. Le risque R-M16-01 de latence au premier défilement reste à mesurer sur mobile physique et Safari.
+- On top of `4f3d989`, all 20,200 poses (50 cells × 101 samples × 2 attractions × 2 layouts) matched `483dae8` with the alpha.9 engine. Node 26 gzipSync measured 4,678 vs 4,921 bytes for `src/surfaces.js` alone. Existing engine modules are unchanged.
+- Windows headless Edge 159 passed `tests/surfaces.html` at 1280×800, 390×844, 320×568 and 844×390, plus reduced motion at 390×844. Checks covered scrolling both ways, drawing, HTML restoration and simulated Canvas loss. Cold scroll latency on physical mobile devices and Safari remains open (R-M16-01).
+
 ## 0.1.0-alpha.9 · L13–L22 · Local
 
 - 178 tests moteur, 138 tests PN. Q06 natif et Vue. Les commandes Canvas suivies et les pixels échantillonnés de la Home restent identiques aux densités 1 et 2, en automatique et au glissé. Module gzipSync de 18 731 octets (+149).

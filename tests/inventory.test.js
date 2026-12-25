@@ -12,5 +12,5 @@ test("O18.10.11 static dependency inventory agrees with ECMAScript sources", () 
   const summary = execFileSync(process.execPath, [
     "--experimental-vm-modules", "scripts/check-inventory.mjs"
   ], { encoding: "utf8" });
-  assert.deepEqual(JSON.parse(summary), { engine: 13, experiment: 16, shared: 4 });
+  assert.deepEqual(JSON.parse(summary), { engine: 14, experiment: 16, shared: 4 });
 });

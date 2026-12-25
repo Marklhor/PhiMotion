@@ -26,6 +26,7 @@ PACKAGE = ("LICENSE", "README.md", "README.fr.md", "package.json",
            "src/projection.js",
            "src/quality.js",
            "src/render.js",
+           "src/surfaces.js",
            "src/texture.js")
 LIMIT = 16 * 1024 * 1024
 

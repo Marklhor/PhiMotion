@@ -54,10 +54,16 @@ export function integrateMotion(
   }
   body.vx += (ax - damping * body.vx) * dt;
   body.vy += (ay - damping * body.vy) * dt;
-  const cap = Math.max(
-    1,
-    Math.hypot(body.vx, body.vy) / (size * (grabbed ? 22 : 12)),
-  );
+  const speed = Math.hypot(body.vx, body.vy);
+  const cruiseLimit = size * 12;
+  // Only preserve excess speed from a discharge. Grabbing or slowing ends it.
+  if (body.blastLimit) {
+    body.blastLimit = grabbed || speed <= cruiseLimit
+      ? 0
+      : Math.min(body.blastLimit, speed);
+  }
+  const limit = grabbed ? size * 22 : Math.max(cruiseLimit, body.blastLimit || 0);
+  const cap = Math.max(1, speed / limit);
   body.vx /= cap;
   body.vy /= cap;
   body.x += dt * body.vx;

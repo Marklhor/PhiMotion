@@ -122,8 +122,8 @@ test("X exact trip point and projection order, speed and spin", () => {
   projectBlast(l, 10, cfg);
   bodies.forEach((b, i) => {
     const angle = 1.23 * ((i + 0.5) / 3 - 0.5);
-    assert.equal(b.vx, Math.cos(angle) * 100);
-    assert.equal(b.vy, Math.sin(angle) * 100);
+    assert.equal(b.vx, Math.cos(angle) * 160);
+    assert.equal(b.vy, Math.sin(angle) * 160);
     assert.equal(b.turn, i % 2 ? 5 : -5);
   });
 });

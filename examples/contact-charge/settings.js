@@ -36,7 +36,22 @@ function createSceneOptions({speedPercent=100,impacts={},charge,electricity}={})
 }
 const personal={enabled:true,style:'arc',intensityPercent:47,lengthPercent:57,branches:0,durationMs:324,reflectionPercent:26,particles:17};
 const presets=Object.freeze([
- createSceneOptions({speedPercent:71,charge:{enabled:true},electricity:{...materialDefaults,enabled:true},impacts:{enabled:true,style:'fusion',arcIntensityPercent:134,lengthPercent:138,obstacleIntensityPercent:160,obstacleLengthPercent:190,branches:1}}),
+ createSceneOptions({
+  speedPercent:56,
+  charge:{
+   enabled:true,chargeMs:904,blastPercent:137,glowPercent:107,wallPercent:34,
+   strikePercent:150,kickPercent:150,reachPercent:500,propagationPercent:100,fanReachPercent:307,
+  },
+  electricity:{
+   enabled:true,
+   materials:{...materialDefaults.materials,steel:147},
+   bindings:{...materialDefaults.bindings,button:'steel'},
+  },
+  impacts:{
+   enabled:true,style:'fusion',arcIntensityPercent:134,lengthPercent:138,
+   obstacleIntensityPercent:42,obstacleLengthPercent:190,branches:1,contactRays:14,
+  },
+ }),
  ...['arcEdges','arcFusion'].map(style=>createSceneOptions({speedPercent:71,impacts:{...personal,style}})),
  createSceneOptions({impacts:{enabled:true}}),
  createSceneOptions({speedPercent:71,impacts:personal}),

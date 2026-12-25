@@ -51,6 +51,21 @@ test("separate lifecycle, terminal disposal and bounded speed", () => {
   assert.equal(a.step(100), 0);
   assert.equal(b.disposed, false);
 });
+test("the electric demo starts and resets with the 56% Fusion profile", () => {
+  const profiles = createProfiles();
+  const initial = profiles.current;
+  assert.equal(initial.speedPercent, 56);
+  assert.equal(initial.charge.chargeMs, 904);
+  assert.equal(initial.charge.blastPercent, 137);
+  assert.equal(initial.electricity.materials.steel, 147);
+  assert.equal(initial.electricity.bindings.button, "steel");
+  assert.equal(initial.impacts.style, "fusion");
+  assert.equal(initial.impacts.contactRays, 14);
+  assert.equal(initial.impacts.obstacleIntensityPercent, 42);
+  profiles.save({ ...initial, speedPercent: 85 });
+  assert.deepEqual(profiles.save(profiles.defaults), initial);
+});
+
 test("invalid profile cannot replace current, zero speed survives switching", () => {
   const a = createProfiles(),
     b = createProfiles();

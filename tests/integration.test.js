@@ -6,6 +6,10 @@ import {
   integrateMotion,
 } from "../examples/contact-charge/integration.js";
 
+import { projectBlast } from "../examples/contact-charge/overload.js";
+import { createPairImpulse } from "../examples/contact-charge/impulses.js";
+import { contact } from "../examples/contact-charge/contacts.js";
+
 const settings = Object.freeze({ drag: 1.35, recall: 0.055 });
 const dt = 1 / 120;
 function body() {
@@ -31,6 +35,33 @@ function body() {
 function advance(a, hold = null, step = dt) {
   integrateMotion(a, step, 0, 20, settings, hold, 320, 180);
 }
+test("a full discharge survives integration and transfers a stronger first hit", () => {
+  const a = body(), b = body(), size = 20;
+  for (const o of [a, b]) Object.assign(o, { inv: 1, inertia: 0.04 });
+  projectBlast({ sx: 1, sy: 0, members: [a] }, size, { blastPercent: 137 });
+  assert.ok(Math.abs(a.vx / size - 21.92) < 1e-10);
+  advance(a);
+  assert.ok(a.vx > 21 * size);
+  const incoming = a.vx;
+  const hit = createPairImpulse({ unit: size, radius: () => 10, options: contact });
+  hit(a, b, { nx: 1, ny: 0, armA: 0, armB: 0, separation: 1, rest: 0 }, false);
+  assert.ok(Math.abs(b.vx - incoming * 0.825) < 1e-8);
+  advance(b);
+  assert.ok(b.vx > 17 * size);
+  for (let i = 0; i < 120; i++) advance(b);
+  assert.equal(b.blastLimit, 0);
+  b.vx = 30 * size;
+  advance(b);
+  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) / size - 12) < 1e-10);
+});
+
+test("grabbing a launched cube cancels its extra speed allowance", () => {
+  const a = body();
+  projectBlast({ sx: 1, sy: 0, members: [a] }, 20, { blastPercent: 150 });
+  advance(a, { body: a, grip: [0, 0, 0], X: a.cx, Y: a.cy });
+  assert.equal(a.blastLimit, 0);
+});
+
 test("free drift uses the updated velocity, local drag and recall", () => {
   const a = body();
   a.x = 2;

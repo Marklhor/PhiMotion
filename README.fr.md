@@ -1,10 +1,10 @@
 # PhiMotion
 
-Version de développement basée sur la RC.1. Les surfaces au défilement sont disponibles dans cette branche.
+Version candidate locale avec impacts électriques et surfaces au défilement. La RC.1 historique reste disponible sous le tag `v0.1.0-rc.1`.
 
 Auteur de PhiMotion — Marklhor
 
-**0.1.0-rc.1** · [English](README.md) · [MPL-2.0](LICENSE)
+**0.1.0-rc.2** · [English](README.md) · [MPL-2.0](LICENSE)
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 

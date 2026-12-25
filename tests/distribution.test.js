@@ -8,6 +8,39 @@ import { options } from "../src/domain.js";
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
 
+test("current candidate is distinct from historical RC.1 in both security guides", () => {
+  const { version } = JSON.parse(read("package.json"));
+  assert.notEqual(version, "0.1.0-rc.1");
+  assert.equal(read("CHANGELOG.md").match(/^## (\S+)/m)?.[1], version);
+  const sections = read("SECURITY.md").split(/^## /m).slice(1);
+  assert.equal(sections.length, 2);
+  for (const section of sections) {
+    assert.ok(section.includes("**" + version + "**"));
+    assert.ok(section.includes("v0.1.0-rc.1"));
+  }
+});
+
+for (const demo of ["contact-charge", "surface-motion"]) {
+  test(demo + " ships a scoped framing policy and local scripts and styles", () => {
+    const dir = "examples/" + demo + "/";
+    const html = read(dir + "index.html");
+    const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(meta && meta.index < html.search(/<(?:script|link)\b/i));
+    const rules = meta[1].split(/;\s*/).sort();
+    const expected = ["default-src 'none'", "base-uri 'none'", "form-action 'none'",
+      "script-src 'self'", "style-src 'self'"];
+    if (demo === "surface-motion") expected.push("img-src data:");
+    assert.deepEqual(rules, expected.sort());
+    assert.doesNotMatch(html, /<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc="\.\/)/i);
+    assert.ok(html.includes('<link rel="stylesheet" href="./style.css">'));
+    assert.ok(read(dir + "style.css").trim());
+    const headers = read("_headers").replaceAll("\r", "");
+    assert.ok(headers.includes("/" + dir + "*\n  Content-Security-Policy: frame-ancestors 'self'"));
+    const files = read("scripts/distribution-files.txt").split(/\r?\n/);
+    for (const asset of ["_headers", dir + "style.css"]) assert.ok(files.includes(asset));
+  });
+}
+
 test("package and bilingual documentation credit the engine author", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.author, "Marklhor");

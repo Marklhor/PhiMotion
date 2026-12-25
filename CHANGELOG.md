@@ -1,5 +1,10 @@
 # Journal des modifications / Changelog
 
+## 0.1.0-rc.2 · Candidate locale / Local release candidate
+
+- Depuis la RC.1, cette version réunit les impacts électriques, la récupération du contexte Canvas et Surface Motion. Les deux démos utilisent des feuilles de style locales et une politique de sécurité renforcée. La politique de signalement précise les versions suivies.
+- Since RC.1, this version brings together electric impacts, Canvas context recovery and Surface Motion. Both demos use local stylesheets and stricter content security policies. The security policy identifies supported versions.
+
 ## 0.1.0-rc.1 · Candidate locale / Local release candidate
 
 - W17, W21 et W26 regroupent la résolution adaptative, la libération des ressources et le cache de textures par instance. API publique inchangée par rapport à W26.

@@ -1,10 +1,10 @@
 # PhiMotion
 
-Development version based on RC.1. Scroll surfaces are available on this branch.
+Local release candidate with electric impacts and scroll surfaces. The historical RC.1 remains available at tag `v0.1.0-rc.1`.
 
 PhiMotion author — Marklhor
 
-**0.1.0-rc.1** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
+**0.1.0-rc.2** · [Français](README.fr.md) · [MPL-2.0](LICENSE)
 
 PhiMotion splits an icon into 25 cubes and brings them back into place. Sweep across a row, catch fragments in flight or revisit an icon as it reassembles. The engine draws 3D geometry with Canvas 2D using native JavaScript and no runtime dependencies.
 

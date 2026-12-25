@@ -32,11 +32,13 @@ function restored() {
     card.style.getPropertyPriority("clip-path") === "important";
 }
 async function run(attraction) {
+  // Let initial layout and pending viewport resize events settle before the scroll.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = createSurfaceMotion([card], { attraction });
   const canvas = document.querySelector("canvas");
   try {
     scrollBy(0, 90);
-    await until(() => scene.status().active > 0, "No fragments");
+    await until(() => scene.status().active > 0, "No fragments in " + attraction);
     check(card.style.clipPath.startsWith("polygon"), "Missing mask");
     check(!canvas.hidden && getComputedStyle(canvas).pointerEvents === "none", "Canvas overlay");
     check(canvas.width * canvas.height <= 2400000, "Pixel budget");

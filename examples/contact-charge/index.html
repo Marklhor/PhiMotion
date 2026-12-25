@@ -1,50 +1,8 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';style-src 'unsafe-inline';font-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'">
 <title>PhiMotion · Charge électrique · N14.16.27</title>
-<style>
-*{box-sizing:border-box}
-body{--paper:#faf6ee;--ink:#1d2126;--surface:#f2ecdd;--rim:#d8d8d2;--edge:#914839;--accent:#c63900;--grid:#ebe2d0;--muted:#625e59;margin:0;color:var(--ink);background:var(--paper);font:14px Inter,sans-serif}
-body.dark{--paper:#13161b;--surface:#1f242d;--ink:#eef1f7;--rim:#424953;--edge:#ed9048;--accent:#ff984b;--grid:#262c35;--muted:#b5c2d3;color-scheme:dark}
-a{align-items:center}
-:focus-visible{outline:3px solid #337bac;outline-offset:3px}
-main{position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;min-height:calc(100svh - 76px);background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);background-size:56px 56px;border-block:1px solid var(--rim)}
-article{width:min(68%,560px);position:relative;padding:clamp(20px,3vw,30px);border:1px solid var(--rim);border-left:3px solid var(--edge);background:color-mix(in srgb,var(--surface) 80%,transparent);border-radius:17px;font-family:Plex,sans-serif}
-h1{font-size:clamp(22px,3vw,31px);line-height:1.25;font-weight:400;margin:0}
-p{font-size:clamp(16px,1.65vw,20px);line-height:1.6;margin:1em 0}
-a{user-select:none;-webkit-user-drag:none;display:inline-flex;font:600 clamp(16px,1.65vw,20px) Inter,sans-serif;text-decoration:none;gap:1.1em;background:var(--surface);border:1px solid var(--rim);padding:0 1em;color:inherit;border-radius:14px;min-height:3em}
-i{border:1.3px solid var(--accent);border-radius:50%;width:1.65em;height:1.65em;display:grid;place-items:center}
-i:after{content:'';border:solid var(--accent);border-width:1.5px 1.5px 0 0;width:.45em;height:.45em;transform:translateX(-1px) rotate(45deg)}
-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){main.active article{visibility:hidden}main.active article a{visibility:visible;position:relative;z-index:1}}
-@media(max-width:650px){article{width:82%;padding:16px}a{min-height:46px;gap:12px}main{background-size:42px 42px}}
-@media(prefers-reduced-motion:reduce){canvas{display:none}main.active article{opacity:1}}
-footer{user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 16px;height:76px;font:15px Plex,sans-serif}
-input{width:min(360px,44vw);min-width:60px;height:44px;accent-color:var(--accent)}
-output{min-width:54px;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){footer{display:none}}
-footer>div{display:flex;align-items:center;gap:8px}footer{gap:22px}
-select,button{background:var(--surface);color:var(--ink);font:500 14px Inter;padding:0 12px;border:1px solid var(--rim);border-radius:11px;height:42px;cursor:pointer}
-select:hover,button:hover{border-color:var(--accent)}
-#replay{font-size:21px;color:var(--accent)}
-@media(max-width:800px){footer{height:114px;flex-direction:column;gap:4px;padding:4px}main{min-height:calc(100svh - 114px)}footer>div{gap:6px}select{max-width:49vw}select,button{padding:0 7px;font-size:13px}}
-#tuning{position:fixed;right:12px;bottom:86px;width:min(310px,calc(100vw - 24px));max-height:calc(100svh - 104px);overflow:auto;border:1px solid var(--rim);border-radius:16px;background:var(--surface);padding:16px;box-shadow:0 12px 45px #0004;z-index:4}
-#tuning div:not(#params){display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px}
-#tuning span{float:right;color:var(--accent)}
-#params label{display:block;margin:10px 0}
-#params input{display:block;width:100%;height:28px;margin:0}
-#enabled{width:18px;height:18px;min-width:0;vertical-align:middle}
-#settings{padding:0 10px}
-#tuning button{font-size:13px}
-#close{font-size:22px!important}
-@media(min-width:801px) and (max-width:1000px){input#speed{width:22vw}}
-@media(max-width:800px){#tuning{bottom:116px;max-height:calc(100svh - 128px)}input#speed{width:min(36vw,280px)}}
-#materials label{display:block;margin:12px 0}
-#materials select,#materials input[type=range]{display:block;width:100%;max-width:none;margin:4px 0;min-width:0}
-#materials input[type=checkbox]{width:18px;min-width:0;height:18px;vertical-align:middle}
-#materials p{font-size:14px;line-height:1.4;margin:8px 0}
-#tuning [aria-pressed=true]{color:var(--accent);border-color:currentColor}
-</style>
+<link rel="stylesheet" href="./style.css">
 <body data-contact-demo>
 <main><article><h1>PhiMotion</h1><p>Attrape un cube et pousse-le contre un obstacle. Les arêtes s’illuminent jusqu’à la décharge.</p><a draggable="false" href="https://github.com/Marklhor/PhiMotion"><i aria-hidden="true"></i>PhiMotion</a></article><canvas aria-hidden="true"></canvas></main><footer><div><select aria-label="Profil des impacts" id="profile"><option>Test+ · Fusion 4 + Arc</option><option>1 · Arc + Arêtes</option><option>2 · Arc + Fusion</option><option>E · Fusion 4</option><option>B · Arc personnel</option><option>E · Fusion personnelle</option></select><button id="six">Six cubes</button><button id="replay" aria-label="Rejouer la décomposition" title="Rejouer">↻</button></div><div><label for="speed">Vitesse</label><input id="speed" type="range" min="0" max="100" step="1" value="56"><output for="speed">56 %</output><button id="settings" aria-controls="tuning" aria-expanded="false">Réglages</button></div></footer>
 <section id="tuning" hidden aria-label="Réglages des impacts">

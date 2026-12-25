@@ -1,0 +1,5 @@
+/examples/contact-charge/*
+  Content-Security-Policy: frame-ancestors 'self'
+
+/examples/surface-motion/*
+  Content-Security-Policy: frame-ancestors 'self'

@@ -27,7 +27,8 @@ export function mountScene(root, {autoplay=true, dark, speedPercent, electric=tr
  const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
  const timer=createSceneClock(),settings=createPlaySettings(playSettings),profiles=createProfiles();
  let count=0;
- const enabled=()=>!timer.disposed&&visible&&!document.hidden&&!timer.paused&&!reduce.matches;
+ const lostSurfaces=new Set();
+ const enabled=()=>!lostSurfaces.size&&!timer.disposed&&visible&&!document.hidden&&!timer.paused&&!reduce.matches;
 function supportCharge(){
  function strike(event,gain,power){return cascade.strike(event,gain,power,Math.min(tw,th),hold?.body)}
  let cfg,state,cascade,energy;
@@ -742,6 +743,7 @@ function orbitPose(p,t){
  p.opacity=smooth(clamp((open-.23)/.65))
 }
 function render(){
+ if(lostSurfaces.size)return;
  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
  for(const p of pieces){
  const {i,cx,cy,u}=p;
@@ -1011,8 +1013,28 @@ function sync(){
 }
 listen(reduce,'change',reset);
 listen(document,'visibilitychange',sync);
-listen(canvas,'contextlost',()=>{reset();ready=false});
-listen(canvas,'contextrestored',build);
+// A GPU restart can invalidate both surfaces. Keep the simulation parked until
+// the last surface is back, then repaint the current pose without advancing it.
+function loseSurface(event){
+ lostSurfaces.add(event.target);
+ stage.classList.remove('active');
+ sync();
+}
+function restoreSurface(event){
+ if(!lostSurfaces.delete(event.target)||lostSurfaces.size||timer.disposed)return;
+ try{
+  if(ready){
+   b.setTransform(d,0,0,d,0,0);
+   paintTexture();
+   if(timer.running)render();
+  }
+  sync();
+ }catch{reset();ready=false}
+}
+for(const surface of [canvas,texture]){
+ listen(surface,'contextlost',loseSurface);
+ listen(surface,'contextrestored',restoreSurface);
+}
 function resized(){
  if(timer.disposed||!stage.clientWidth||!stage.clientHeight)return;
  const box=card.getBoundingClientRect();

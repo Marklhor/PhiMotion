@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PhiMotion · Canvas recovery</title>
+<output>Running…</output>
+<iframe title="Contact scene" width="900" height="600" src="../examples/contact-charge/index.html"></iframe>
+<script type="module">
+const result = document.querySelector("output");
+const frame = document.querySelector("iframe");
+const check = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+try {
+  const deadline = performance.now() + 5000;
+  while (!frame.contentDocument.querySelector("main.active")) {
+    check(performance.now() < deadline, "Scene did not start. Check reduced motion.");
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+  const doc = frame.contentDocument;
+  const canvas = doc.querySelector("canvas");
+  const stage = doc.querySelector("main");
+  const speed = doc.querySelector("#speed");
+  doc.querySelector("#six").click();
+  speed.value = "0";
+  speed.dispatchEvent(new Event("input"));
+  const pose = canvas.toDataURL();
+  canvas.dispatchEvent(new Event("contextlost"));
+  check(!stage.classList.contains("active"), "Missing HTML fallback");
+  // Reset the bitmap and drawing state without crashing the browser GPU process.
+  canvas.width = canvas.width;
+  check(canvas.toDataURL() !== pose, "Expected a nonempty pose");
+  canvas.dispatchEvent(new Event("contextrestored"));
+  check(stage.classList.contains("active"), "Scene did not resume");
+  check(canvas.toDataURL() === pose, "Paused pose changed on recovery");
+  result.textContent = "PASS";
+} catch (error) {
+  result.textContent = "FAIL " + error.message;
+  throw error;
+}
+</script>

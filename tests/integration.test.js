@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   gripOffset,
   integrateMotion,
+  rescaleVelocity,
 } from "../examples/contact-charge/integration.js";
 
 import { projectBlast } from "../examples/contact-charge/overload.js";
@@ -53,6 +54,46 @@ test("a full discharge survives integration and transfers a stronger first hit",
   b.vx = 30 * size;
   advance(b);
   assert.ok(Math.abs(Math.hypot(b.vx, b.vy) / size - 12) < 1e-10);
+});
+
+test("a 50% resize preserves discharge speed through the next physics step", () => {
+  const a = body(), reference = body();
+  for (const o of [a, reference]) {
+    projectBlast({ sx: 1, sy: 0, members: [o] }, 20, { blastPercent: 137 });
+  }
+  rescaleVelocity(a, 1.5, 1.5);
+  advance(reference);
+  integrateMotion(a, dt, 0, 30, settings, null, 480, 270);
+  assert.ok(Math.abs(a.vx - 1.5 * reference.vx) < 1e-9);
+  assert.ok(Math.abs(a.blastLimit - 1.5 * reference.blastLimit) < 1e-9);
+});
+
+test("unequal resize factors preserve a partial limit along the velocity vector", () => {
+  const a = { vx: -300, vy: 400, blastLimit: 450 };
+  rescaleVelocity(a, 2, 0.5);
+  assert.equal(a.vx, -600);
+  assert.equal(a.vy, 200);
+  assert.ok(Math.abs(a.blastLimit - 0.9 * Math.hypot(600, 200)) < 1e-9);
+  rescaleVelocity(a, 0.5, 2);
+  assert.ok(Math.abs(a.blastLimit - 450) < 1e-9);
+});
+
+test("shrinking a vertical launch restores the cruise limit when it slows down", () => {
+  const a = body();
+  projectBlast({ sx: 0, sy: -1, members: [a] }, 20, { blastPercent: 137 });
+  rescaleVelocity(a, 1, 0.5);
+  assert.ok(Math.abs(a.blastLimit - 219.2) < 1e-9);
+  advance(a);
+  assert.equal(a.blastLimit, 0);
+});
+
+test("resize does not give ordinary or stationary cubes a discharge allowance", () => {
+  const ordinary = { vx: 10, vy: -20 };
+  rescaleVelocity(ordinary, 2, 0.5);
+  assert.deepEqual(ordinary, { vx: 20, vy: -10 });
+  const stopped = { vx: 0, vy: 0, blastLimit: 400 };
+  rescaleVelocity(stopped, 2, 0.5);
+  assert.equal(stopped.blastLimit, 0);
 });
 
 test("grabbing a launched cube cancels its extra speed allowance", () => {
@@ -113,7 +154,28 @@ test("speed caps, edge clamping and angular damping survive a partial step", () 
   assert.equal(a.vx, 2);
 });
 
-import { createPlaySettings } from "../examples/contact-charge/settings.js";
+import { createPlaySettings, createProfiles } from "../examples/contact-charge/settings.js";
+
+test("either electrical switch disables the slow-cube boost without resetting motion", () => {
+  const profiles = createProfiles();
+  const options = createPlaySettings();
+  const step = (a, enabled) =>
+    integrateMotion(a, dt, 0, 20, options, null, 320, 180, enabled);
+  const a = body();
+  for (const key of ["impacts", "electricity"]) {
+    const initial = profiles.current;
+    step(a, profiles.electric);
+    profiles.save({ ...initial, [key]: { ...initial[key], enabled: false } });
+    const baseline = { ...a };
+    step(baseline, false);
+    step(a, profiles.electric);
+    assert.deepEqual(a, baseline);
+    profiles.save(initial);
+    step(baseline, false);
+    step(a, profiles.electric);
+    assert.ok(a.vx > baseline.vx);
+  }
+});
 
 test("electric drift accelerates calm cubes only", () => {
   const run = (vx, electric, boost = 2.4, hold = null, step = dt) => {

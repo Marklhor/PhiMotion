@@ -1,6 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 import { clamp } from "../../src/math.js";
 
+// A CSS resize scales each axis independently. Keep the discharge limit
+// proportional to the speed along the actual direction of travel.
+export function rescaleVelocity(body, sx, sy) {
+  const speed = body.blastLimit ? Math.hypot(body.vx, body.vy) : 0;
+  body.vx *= sx;
+  body.vy *= sy;
+  if (body.blastLimit) {
+    body.blastLimit = speed > 0
+      ? body.blastLimit * (Math.hypot(body.vx, body.vy) / speed)
+      : 0;
+  }
+}
+
 // Project one component of the local grip onto a screen axis, in CSS pixels.
 export function gripOffset(body, hold, axis) {
   const e = body.edges,

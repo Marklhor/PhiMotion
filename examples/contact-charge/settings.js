@@ -92,6 +92,11 @@ export function createProfiles() {
     get current() {
       return saved[index]
     },
+    // Electrical motion needs both switches. Overload is a separate effect.
+    get electric() {
+      const { impacts, electricity } = saved[index]
+      return impacts.enabled && electricity.enabled
+    },
     get defaults() {
       return presets[index]
     },

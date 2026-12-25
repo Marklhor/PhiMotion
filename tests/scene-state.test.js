@@ -66,6 +66,29 @@ test("the electric demo starts and resets with the 56% Fusion profile", () => {
   assert.deepEqual(profiles.save(profiles.defaults), initial);
 });
 
+test("electric motion follows the selected profile, reset and independent switches", () => {
+  const p = createProfiles();
+  const other = createProfiles();
+  const toggle = (key, enabled) => p.save({
+    ...p.current, [key]: { ...p.current[key], enabled },
+  });
+  assert.equal(p.electric, true);
+  toggle("charge", false);
+  assert.equal(p.electric, true);
+  toggle("electricity", false);
+  toggle("impacts", false);
+  toggle("electricity", true);
+  assert.equal(p.electric, false);
+  assert.equal(other.electric, true);
+  p.save(p.defaults);
+  assert.equal(p.electric, true);
+  p.select(1, 56);
+  assert.equal(p.electric, false);
+  p.select(0, 71);
+  assert.equal(p.electric, true);
+  assert.equal(p.current.speedPercent, 56);
+});
+
 test("invalid profile cannot replace current, zero speed survives switching", () => {
   const a = createProfiles(),
     b = createProfiles();

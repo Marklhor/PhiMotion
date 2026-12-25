@@ -68,6 +68,7 @@ src/index.js
 src/lifecycle.js
 src/math.js
 src/motion.js
+src/performance.js
 src/projection.js
 src/quality.js
 src/render.js
@@ -79,6 +80,7 @@ tests/geometry.test.js
 tests/input.test.js
 tests/inventory.test.js
 tests/modules.test.js
+tests/performance.test.js
 tests/requirements.test.js
 tests/isolation.test.js
 docs/O18.md

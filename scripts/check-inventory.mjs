@@ -13,7 +13,7 @@ for (const input of inputs) {
     nodes.find(n => n.key === consumer).imports.push(input.key);
   }
 }
-nodes.push(...inputs);
+nodes.push(...inputs, { key: "performance", path: "src/performance.js", imports: ["configuration", "quality"] });
 const paths = new Map(nodes.map(n => [n.key, n.path]));
 assert.equal(paths.size, nodes.length);
 const files = ["src", "examples/contact-charge"].flatMap(dir =>

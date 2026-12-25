@@ -568,3 +568,115 @@ test("W21 release surfaces only once and only for the owning scene", () => {
   assert.equal(image.width, 64);
   assert.equal(neighbour.sheets.get(image).width, 160);
 });
+
+// W26: exercise the complete-icon path through the rendering adapter.
+function textureFixture(textures = {}) {
+  const allocations = [], draws = [];
+  const img = {
+    src: "blue.svg",
+    ownerDocument: {
+      createElement() {
+        const surface = {
+          getContext: () => ({
+            clearRect() {}, setTransform() {}, drawImage() {},
+          }),
+        };
+        allocations.push(surface);
+        return surface;
+      },
+    },
+  };
+  const scene = {
+    config: options({ rendering: { textures } }),
+    boxes: [{ x: 0.25, y: 0, w: 42, h: 40 }],
+    images: [img], order: [0], next: [0], mode: "auto",
+    origins: [{ finished: 0 }], clock: 500, phase: 0,
+    width: 120, height: 80, ratio: 2, egg: { ids: new Set() },
+  };
+  const ctx = {
+    canvas: {}, save() {}, restore() {}, clearRect() {}, resetTransform() {},
+    drawImage(...args) { draws.push(args); },
+  };
+  return { scene, img, allocations, draw() {
+    render(ctx, scene);
+    return draws.at(-1)[0];
+  }};
+}
+
+test("W26 options reject unknown and unbounded settings", () => {
+  const defaults = options().rendering.textures;
+  assert.ok(Object.isFrozen(defaults));
+  assert.equal(defaults.strategy, "auto");
+  for (const textures of [null, [], { unexpected: true }, { strategy: "unsafe" },
+    { padding: -1 }, { stagingSize: 513 }, { maxEntries: 65 },
+    { maxEntries: 0 }, { padding: 1.1 }, { stagingSize: NaN }])
+    assert.throws(() => options({ rendering: { textures } }));
+  assert.throws(() => options({ rendering: { other: 1 } }));
+});
+
+test("W26 texture ownership, invalidation and repeated disposal", () => {
+  const a = textureFixture(), b = textureFixture({ strategy: "adaptive" });
+  const first = a.draw(), independent = b.draw();
+  assert.notEqual(first, a.img);
+  assert.equal(first, a.draw());
+  a.img.src = "orange.svg";
+  const themed = a.draw();
+  assert.equal(first.width, 0);
+  a.scene.ratio = 1;
+  const resized = a.draw();
+  assert.equal(themed.width, 0);
+  a.scene.boxes[0].x += 0.5;
+  assert.notEqual(resized, a.draw());
+  releaseSurfaces(a.scene);
+  releaseSurfaces(a.scene);
+  assert.ok(a.allocations.every(s => s.width === 0));
+  assert.equal(independent, b.draw());
+  assert.ok(independent.width > 0);
+  releaseSurfaces(b.scene);
+});
+
+test("W26 direct, oversized and failed preparations draw the SVG", () => {
+  for (const settings of [{ strategy: "direct" }, { stagingSize: 64 }]) {
+    const f = textureFixture(settings);
+    assert.equal(f.draw(), f.img);
+    assert.equal(f.allocations.length, 0);
+  }
+  for (const fail of [() => null, () => { throw Error("context"); }]) {
+    const f = textureFixture();
+    f.img.ownerDocument.createElement = () => ({ getContext: fail });
+    assert.equal(f.draw(), f.img);
+    assert.equal(f.draw(), f.img);
+  }
+});
+
+test("W26 evicts before adding a new image and bounds retained surfaces", () => {
+  const f = textureFixture({ maxEntries: 2 });
+  const first = f.draw();
+  for (let i = 0; i < 10; i++) {
+    f.scene.images[0] = { ...f.img, src: i + ".svg" };
+    f.draw();
+  }
+  assert.equal(first.width, 0);
+  assert.equal(f.allocations.filter(s => s.width > 0).length, 3);
+});
+
+test("W26 cache loss selects direct rendering for this instance only", () => {
+  const a = textureFixture(), b = textureFixture();
+  const tile = a.draw(), other = b.draw();
+  tile.oncontextlost();
+  assert.equal(a.draw(), a.img);
+  assert.equal(b.draw(), other);
+  releaseSurfaces(a.scene);
+  releaseSurfaces(b.scene);
+});
+
+test("W26 auto avoids a cache smaller than the visible set", () => {
+  const f = textureFixture({ maxEntries: 1 });
+  f.scene.images.push({ ...f.img, src: "second.svg" });
+  f.scene.boxes.push({ ...f.scene.boxes[0], x: 52 });
+  f.scene.origins.push({ finished: 0 });
+  f.scene.order.push(1);
+  f.scene.next.push(1);
+  f.draw();
+  assert.equal(f.allocations.length, 0);
+});

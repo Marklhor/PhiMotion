@@ -1,12 +1,16 @@
 # PhiMotion
 
+W28 en développement local sur la base de la RC.1. Le module facultatif est documenté ci-dessous.
+
 Auteur de PhiMotion — Marklhor
 
-**0.1.0-alpha.9** · [English](README.md) · [MPL-2.0](LICENSE)
+**0.1.0-rc.1** · [English](README.md) · [MPL-2.0](LICENSE)
 
 PhiMotion décompose une icône en 25 cubes, puis les ramène à leur place. Balaye une rangée pour en disperser plusieurs, attrape des fragments au vol ou repasse sur une icône pendant sa reconstruction. Le moteur dessine la géométrie 3D avec Canvas 2D et fonctionne en JavaScript natif, sans bibliothèque d’exécution.
 
-Cette version est une préversion alpha. L’API peut évoluer. Le dépôt contient les tests et la documentation. L’archive de distribution contient les quatre modules, les deux guides, la licence et les métadonnées npm.
+Cette version candidate conserve le rendu W26 validé à partir de la référence E. L’archive de distribution contient 13 modules JavaScript, les deux guides, la licence et les métadonnées npm. Le projet complet inclut aussi les tests, les documents et la scène électrique de référence dans `examples/contact-charge`. Pour cette scène, conserver les modules associés du même commit. Le réglage expérimental du rythme reste sur sa branche dédiée.
+
+Pour la migration, conserver les réglages existants et laisser le moteur calculer la densité. En mode automatique, il dessine directement si la densité est inconnue ou si la capacité du cache est dépassée. Vérifier les empreintes des fichiers après copie et détruire chaque instance au démontage de sa scène.
 
 Avec `orderedCycle: true`, les images gardent leurs cases et se reforment dans l’ordre du DOM. La réserve est ignorée. Par défaut, la permutation reste active.
 
@@ -90,3 +94,36 @@ Exécute `node --test` avec Node.js 22 ou 26. Les tests du moteur ne demandent a
 [Modifications](CHANGELOG.md) · [Contribution](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Identité graphique](TRADEMARKS.md)
 
 Active `fragmentReturn: { enabled: true }` pour laisser de 987 à 4 181 ms aux cubes relâchés. Appuie sur un cube en retour ou maintiens le contact sur sa trajectoire au-dessus des icônes. Sur écran tactile avec défilement vertical, glisse horizontalement ou maintiens l’appui pour confirmer. Les cubes hors de portée continuent leur trajet.
+
+Configuration du cache des icônes et repli SVG dans le [contrat W26](docs/requirements.fr.md).
+
+## W27 · Performance
+
+```js
+import { createPerformanceController } from "phimotion/performance";
+
+const controller = createPerformanceController({
+  performance: { adaptiveResolution: true },
+  budget: { maxPixelRatio: 2, maxPixels: 2400000, maxTextureBytes: 16777216 }
+});
+const initial = controller.measure(640, 280, 2, 2);
+controller.sample(16.7);
+controller.setInteraction(true);
+controller.setInteraction(false);
+if (controller.commitResolution("transition")) {
+  const { width, height } = controller.getSnapshot();
+  // Apply dimensions to the backing store at the safe boundary.
+}
+controller.resetMeasurements();
+controller.dispose();
+```
+
+Le point d’entrée facultatif réutilise la politique W17. En import direct, utiliser `./src/performance.js`. Les plafonds par défaut ci-dessus peuvent être abaissés. Fournir à measure la taille CSS positive, la densité (1 par défaut) et le nombre entier de surfaces identiques (1 par défaut). Le plafond en pixels vaut par surface, la limite en octets couvre leur somme RGBA brute. Chaque axe est limité à 4096 px. Aucun Canvas n’est créé. Les coûts GPU, copies temporaires et textures de tailles différentes ne sont pas mesurés.
+
+Appeler sample une fois par image active avec le délai réel en millisecondes. Déclarer les prises par setInteraction. La scène choisit une transition sûre (« transition » ou « parked ») pour appliquer un palier. Relire le plan après measure ou un changement de palier. Le champ resolution désigne le plafond, effectivePixelRatio le rapport appliqué au plan et estimatedBytes le coût théorique. Réinitialiser les mesures lors des pauses et changements de visibilité. Le profil reste acquis. La destruction est idempotente et les autres appels après destruction échouent. Ni boucle, ni coordination entre scènes, ni règle physique dans ce module.
+
+## W28 · Deux surfaces et un instant sûr
+
+Dans la scène de contact de référence, transmettre un contrôleur W27 neuf à mountScene via renderController. La scène en prend possession et le détruit à son démontage. Sans cette option, elle conserve sa densité historique de 2. Le contrôleur mesure simultanément le Canvas et la texture avec measurePair(width, height, textureWidth, textureHeight, dpr). Le budget porte sur la somme des pixels RGBA arrondis. Aucun tampon réel n'est alloué par le contrôleur.
+
+getRendering() indique les dimensions et le coût théorique des deux surfaces. setPixelRatio(dpr) demande une densité dans les plafonds du contrôleur. null rétablit la densité de l'écran. Pendant une prise, la demande attend le lâcher. Le redimensionnement CSS conserve la topologie, recale les positions relatives et recalcule les limites et itinéraires. Une nouvelle taille peut changer les collisions futures. Aucune coordination globale ou modification de la physique électrique expérimentale.

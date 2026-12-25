@@ -93,7 +93,7 @@ Q01–Q07 supplement the earlier F01–F15 review. Occurrence has not been measu
 
 ## Configuration snapshot
 
-There are 50 top-level entries including performance with 14 properties. Settings are validated and frozen at creation. The site overrides tolerancePx to 4 and autoplayDelayMs to 3,000 on first start. setInteractive and setFreePlay exist. Generic setOptions and setTheme from earlier designs are not current APIs.
+There are 51 top-level entries including performance with 14 properties. Settings are validated and frozen at creation. The site overrides tolerancePx to 4 and autoplayDelayMs to 3,000 on first start. setInteractive and setFreePlay exist. Generic setOptions and setTheme from earlier designs are not current APIs.
 
 Update E · Public defaults include mouse/touch repulsion radii of 48/64 px, capture counts of 21/13, drag rate 0.65, coast cap 550 ms, individual launch of 1,400 ms and reward cooldown of 21,000 ms. Keep resource limits bounded. The 650 ms reset belongs to the site. The 5 × 5 layout is a Fibonacci Cubes invariant.
 

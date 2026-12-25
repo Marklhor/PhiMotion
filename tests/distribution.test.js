@@ -71,7 +71,7 @@ test("SEC-007 only records are accepted as configuration", () => {
 test("FC23/33 public entry loads without a DOM and ships only local modules", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.license, "MPL-2.0");
-  assert.equal(pkg.exports, "./src/index.js");
+  assert.deepEqual(pkg.exports, { ".": "./src/index.js", "./performance": "./src/performance.js" });
   assert.deepEqual(pkg.files, ["src", "LICENSE"]);
   assert.deepEqual(Object.keys(api).sort(), [
     "MarklhorPreset",
@@ -101,6 +101,24 @@ test("FC32/36 both guides keep the static fallback and local links", () => {
     for (const [, link] of text.matchAll(/\]\(([^)]+)\)/g)) {
       if (!link.startsWith("https://"))
         assert.ok(existsSync(new URL(link, root)), link);
+    }
+  }
+});
+
+test("release provenance and module inventory match both guides", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.deepEqual(pkg.repository, {
+    type: "git",
+    url: "git+https://github.com/Marklhor/PhiMotion.git",
+  });
+  const count = readdirSync(new URL("src/", root)).filter(f => f.endsWith(".js")).length;
+  for (const guide of ["README.fr.md", "README.md"]) {
+    const text = read(guide);
+    assert.ok(text.includes(count + " modules"), guide);
+    assert.ok(text.includes("examples/contact-charge"), guide);
+    if (pkg.version.includes("-rc.")) {
+      assert.match(text, /version candidate|release candidate/i);
+      assert.doesNotMatch(text, /préversion alpha|an alpha release/i);
     }
   }
 });

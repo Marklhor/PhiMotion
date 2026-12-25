@@ -104,3 +104,4 @@ tests/contact-response.test.js
 examples/contact-charge/compression.js
 examples/contact-charge/overload.js
 tests/compression.test.js
+tests/contact-recovery.html
